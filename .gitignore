@@ -1,0 +1,49 @@
+# Backend
+backend/target/
+backend/.classpath
+backend/.project
+backend/.settings/
+backend/.springBeans
+backend/.sts4-cache/
+backend/bin/
+backend/.DS_Store
+backend/*.jar
+backend/*.war
+backend/logs/
+backend/uploads/
+
+# Frontend
+frontend/node_modules/
+frontend/build/
+frontend/.env
+frontend/.env.local
+frontend/.env.development.local
+frontend/.env.test.local
+frontend/.env.production.local
+frontend/npm-debug.log*
+frontend/yarn-debug.log*
+frontend/yarn-error.log*
+frontend/dist/
+
+# IDEs
+.vscode/
+.idea/
+*.swp
+*.swo
+*.swn
+*.sublime-project
+*.sublime-workspace
+*.iml
+*.class
+*.log
+
+# OS
+.DS_Store
+Thumbs.db
+.env.local
+.env.*.local
+
+# Database
+*.db
+*.sqlite
+*.sqlite3

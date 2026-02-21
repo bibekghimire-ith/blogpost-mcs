@@ -1,0 +1,44 @@
+import apiClient from '../utils/apiClient';
+
+// Auth API
+export const authAPI = {
+  register: (data) => apiClient.post('/auth/register', data),
+  login: (data) => apiClient.post('/auth/login', data),
+  refreshToken: (token) => apiClient.post('/auth/refresh', {}, { headers: { Authorization: `Bearer ${token}` } }),
+};
+
+// Posts API
+export const postsAPI = {
+  getAllPosts: (page = 0, size = 10) => apiClient.get(`/posts?page=${page}&size=${size}`),
+  getPostBySlug: (slug) => apiClient.get(`/posts/slug/${slug}`),
+  getTrendingPosts: () => apiClient.get('/posts/trending'),
+  searchPosts: (keyword, page = 0, size = 10) => apiClient.get(`/posts/search?keyword=${keyword}&page=${page}&size=${size}`),
+  getPostsByCategory: (categoryId, page = 0, size = 10) => apiClient.get(`/posts/category/${categoryId}?page=${page}&size=${size}`),
+  createPost: (data) => apiClient.post('/posts', data),
+  updatePost: (id, data) => apiClient.put(`/posts/${id}`, data),
+  deletePost: (id) => apiClient.delete(`/posts/${id}`),
+  likePost: (postId) => apiClient.post(`/posts/${postId}/like`),
+  unlikePost: (postId) => apiClient.post(`/posts/${postId}/unlike`),
+};
+
+// Categories API
+export const categoriesAPI = {
+  getAllCategories: () => apiClient.get('/categories'),
+  getCategoryBySlug: (slug) => apiClient.get(`/categories/${slug}`),
+  createCategory: (data) => apiClient.post('/categories', data),
+  getSubcategories: (categoryId) => apiClient.get(`/categories/${categoryId}/subcategories`),
+  createSubcategory: (categoryId, data) => apiClient.post(`/categories/${categoryId}/subcategories`, data),
+};
+
+// Comments API
+export const commentsAPI = {
+  getPostComments: (postId, page = 0, size = 10) => apiClient.get(`/comments/post/${postId}?page=${page}&size=${size}`),
+  createComment: (postId, data) => apiClient.post(`/comments/post/${postId}`, data),
+  deleteComment: (commentId) => apiClient.delete(`/comments/${commentId}`),
+};
+
+// Users API
+export const usersAPI = {
+  getCurrentProfile: () => apiClient.get('/users/profile'),
+  updateProfile: (data) => apiClient.put('/users/profile', data),
+};

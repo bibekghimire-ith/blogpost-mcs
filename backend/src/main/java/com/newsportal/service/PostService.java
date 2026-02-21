@@ -1,0 +1,149 @@
+package com.newsportal.service;
+
+import com.newsportal.config.AppProperties;
+import com.newsportal.dto.*;
+import com.newsportal.entity.Post;
+import com.newsportal.entity.PostStatus;
+import com.newsportal.entity.User;
+import com.newsportal.repository.CategoryRepository;
+import com.newsportal.repository.PostRepository;
+import com.newsportal.repository.SubcategoryRepository;
+import com.newsportal.repository.TagRepository;
+import com.newsportal.util.SlugUtil;
+import org.modelmapper.ModelMapper;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.stereotype.Service;
+
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.stream.Collectors;
+
+@Service
+public class PostService {
+
+    @Autowired
+    private PostRepository postRepository;
+
+    @Autowired
+    private CategoryRepository categoryRepository;
+
+    @Autowired
+    private SubcategoryRepository subcategoryRepository;
+
+    @Autowired
+    private TagRepository tagRepository;
+
+    @Autowired
+    private ModelMapper modelMapper;
+
+    @Autowired
+    private AppProperties appProperties;
+
+    public PostDTO createPost(CreatePostRequest request, User author) {
+        Post post = new Post();
+        post.setTitle(request.getTitle());
+        post.setSlug(SlugUtil.generateSlug(request.getTitle()));
+        post.setContent(request.getContent());
+        post.setExcerpt(request.getExcerpt());
+        post.setFeaturedImage(request.getFeaturedImage());
+        post.setStatus(PostStatus.valueOf(request.getStatus()));
+        post.setAuthor(author);
+
+        post.setCategory(categoryRepository.findById(request.getCategoryId())
+                .orElseThrow(() -> new RuntimeException("Category not found")));
+
+        if (request.getSubcategoryId() != null) {
+            post.setSubcategory(subcategoryRepository.findById(request.getSubcategoryId())
+                    .orElseThrow(() -> new RuntimeException("Subcategory not found")));
+        }
+
+        Post savedPost = postRepository.save(post);
+        return convertToDTO(savedPost);
+    }
+
+    public PostDTO updatePost(Long postId, CreatePostRequest request, User author) {
+        Post post = postRepository.findById(postId)
+                .orElseThrow(() -> new RuntimeException("Post not found"));
+
+        if (!post.getAuthor().getId().equals(author.getId()) && !author.getRole().name().equals("ADMIN")) {
+            throw new RuntimeException("You do not have permission to update this post");
+        }
+
+        post.setTitle(request.getTitle());
+        post.setSlug(SlugUtil.generateSlug(request.getTitle()));
+        post.setContent(request.getContent());
+        post.setExcerpt(request.getExcerpt());
+        post.setFeaturedImage(request.getFeaturedImage());
+        post.setStatus(PostStatus.valueOf(request.getStatus()));
+
+        Post updatedPost = postRepository.save(post);
+        return convertToDTO(updatedPost);
+    }
+
+    public PostDTO getPostBySlug(String slug) {
+        Post post = postRepository.findBySlug(slug)
+                .orElseThrow(() -> new RuntimeException("Post not found"));
+
+        post.setViewCount(post.getViewCount() + 1);
+        postRepository.save(post);
+
+        return convertToDTO(post);
+    }
+
+    public Page<PostDTO> getAllPublishedPosts(int page, int size) {
+        Pageable pageable = PageRequest.of(page, size, Sort.by("publishedAt").descending());
+        return postRepository.findByStatus(PostStatus.PUBLISHED, pageable)
+                .map(this::convertToDTO);
+    }
+
+    public Page<PostDTO> searchPosts(String keyword, int page, int size) {
+        Pageable pageable = PageRequest.of(page, size);
+        return postRepository.searchPosts(keyword, pageable)
+                .map(this::convertToDTO);
+    }
+
+    public List<PostDTO> getTrendingPosts() {
+        LocalDateTime startDate = LocalDateTime.now().minusDays(appProperties.getTrending().getDays());
+        Pageable pageable = PageRequest.of(0, appProperties.getTrending().getLimit());
+        List<Post> trendingPosts = postRepository.findTrendingPosts(startDate, pageable);
+
+        if (trendingPosts.isEmpty()) {
+            pageable = PageRequest.of(0, appProperties.getTrending().getLimit(), Sort.by("viewCount").descending());
+            trendingPosts = postRepository.findByStatus(PostStatus.PUBLISHED, pageable)
+                    .getContent();
+        }
+
+        return trendingPosts.stream()
+                .map(this::convertToDTO)
+                .collect(Collectors.toList());
+    }
+
+    public Page<PostDTO> getPostsByCategory(Long categoryId, int page, int size) {
+        Pageable pageable = PageRequest.of(page, size);
+        return postRepository.findByCategoryIdAndStatus(categoryId, PostStatus.PUBLISHED, pageable)
+                .map(this::convertToDTO);
+    }
+
+    public void deletePost(Long postId, User author) {
+        Post post = postRepository.findById(postId)
+                .orElseThrow(() -> new RuntimeException("Post not found"));
+
+        if (!post.getAuthor().getId().equals(author.getId()) && !author.getRole().name().equals("ADMIN")) {
+            throw new RuntimeException("You do not have permission to delete this post");
+        }
+
+        postRepository.delete(post);
+    }
+
+    private PostDTO convertToDTO(Post post) {
+        PostDTO dto = modelMapper.map(post, PostDTO.class);
+        dto.setStatus(post.getStatus().name());
+        dto.setLikeCount(post.getLikeCount());
+        dto.setCommentCount(post.getCommentCount());
+        return dto;
+    }
+}
