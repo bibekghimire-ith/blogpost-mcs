@@ -1,5 +1,5 @@
 # Stage 1: Build the application
-from maven:3.9.4-eclipse-temurin-17 as builder
+FROM maven:3.9.4-eclipse-temurin-17 AS builder
 
 WORKDIR /app
 
@@ -14,7 +14,7 @@ COPY src ./src
 RUN mvn clean package -DskipTests -q
 
 # Stage 2: Runtime
-from eclipse-temurin:17-jre-alpine
+FROM eclipse-temurin:17-jre-alpine
 
 WORKDIR /app
 
@@ -25,11 +25,11 @@ COPY --from=builder /app/target/news-portal-backend-1.0.0.jar app.jar
 RUN mkdir -p /app/uploads
 
 # Expose port
-EXPOSE 8080
+EXPOSE 8085
 
 # Health check
 HEALTHCHECK --interval=30s --timeout=10s --start-period=40s --retries=3 \
-    CMD sh -c 'wget -q -O /dev/null http://localhost:8080/api || exit 1'
+    CMD sh -c 'wget -q -O /dev/null http://localhost:8085/api || exit 1'
 
 # Run the application
 ENTRYPOINT ["java", "-jar", "app.jar"]

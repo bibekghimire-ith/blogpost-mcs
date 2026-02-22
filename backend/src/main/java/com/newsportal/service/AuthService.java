@@ -50,6 +50,7 @@ public class AuthService {
                 .role(UserRole.VIEWER)
                 .userType(UserType.HUMAN)
                 .isActive(true)
+                .emailVerified(false)
                 .build();
 
         userRepository.save(user);

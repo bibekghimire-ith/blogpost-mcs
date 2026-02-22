@@ -39,7 +39,7 @@ public class WebConfig implements WebMvcConfigurer {
             methods[i] = methods[i].trim();
         }
 
-        registry.addMapping("/api/**")
+        registry.addMapping("/**")
                 .allowedOrigins(origins)
                 .allowedMethods(methods)
                 .allowedHeaders(headers)
@@ -77,7 +77,7 @@ public class WebConfig implements WebMvcConfigurer {
         configuration.setMaxAge(maxAge);
 
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
-        source.registerCorsConfiguration("/api/**", configuration);
+        source.registerCorsConfiguration("/**", configuration);
         return source;
     }
 }
