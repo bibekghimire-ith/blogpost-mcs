@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
-import { Container, Row, Col, Card, Spinner, Button, Form } from 'react-bootstrap';
+import { Container, Row, Col, Card, Spinner, Form, Badge } from 'react-bootstrap';
 import { Link } from 'react-router-dom';
 import { postsAPI, categoriesAPI } from '../services/api';
+import { FiEye, FiHeart, FiMessageCircle, FiArrowRight, FiFilter, FiChevronLeft, FiChevronRight } from 'react-icons/fi';
 
 const PostsList = () => {
   const [posts, setPosts] = useState([]);
@@ -46,13 +47,18 @@ const PostsList = () => {
 
   return (
     <Container className="py-5">
-      <h1 className="mb-4">📰 All Posts</h1>
+      <div className="d-flex justify-content-between align-items-end mb-4 border-bottom border-secondary pb-3">
+        <h1 className="mb-0 fs-2 fw-bold">📰 All Posts</h1>
 
-      {/* Filter */}
-      <Form className="mb-4">
-        <Form.Group>
-          <Form.Label>Filter by Category:</Form.Label>
-          <Form.Select value={selectedCategory} onChange={handleCategoryChange}>
+        {/* Filter */}
+        <Form className="d-flex align-items-center gap-2">
+          <FiFilter className="text-muted" />
+          <Form.Select
+            value={selectedCategory}
+            onChange={handleCategoryChange}
+            className="form-select-sm border-secondary shadow-sm"
+            style={{ minWidth: '180px', borderRadius: 'var(--radius-md)' }}
+          >
             <option value="">All Categories</option>
             {categories.map((category) => (
               <option key={category.id} value={category.id}>
@@ -60,57 +66,87 @@ const PostsList = () => {
               </option>
             ))}
           </Form.Select>
-        </Form.Group>
-      </Form>
+        </Form>
+      </div>
 
       {/* Posts Grid */}
-      <Row>
+      <Row className="g-4">
         {posts.map((post) => (
-          <Col md={6} key={post.id} className="mb-4">
-            <Card className="h-100">
-              {post.featuredImage && <Card.Img variant="top" src={post.featuredImage} alt={post.title} />}
-              <Card.Body>
-                <Card.Title>{post.title}</Card.Title>
-                <Card.Text className="text-muted">{post.excerpt}</Card.Text>
-                <div className="mb-2">
-                  <small className="badge bg-primary">{post.category.name}</small>
-                </div>
-                <div className="d-flex justify-content-between align-items-center">
-                  <small className="text-muted">
-                    👁 {post.viewCount} | ❤ {post.likeCount} | 💬 {post.commentCount}
-                  </small>
-                  <Link to={`/posts/${post.slug}`} className="btn btn-primary btn-sm">
-                    Read
-                  </Link>
-                </div>
+          <Col lg={4} md={6} key={post.id}>
+            <Card className="h-100 border-0">
+              <div className="position-relative overflow-hidden" style={{ aspectRatio: '16/9' }}>
+                {post.featuredImage ? (
+                  <Card.Img
+                    variant="top"
+                    src={post.featuredImage}
+                    alt={post.title}
+                    style={{ objectFit: 'cover', width: '100%', height: '100%' }}
+                  />
+                ) : (
+                  <div className="w-100 h-100 bg-secondary d-flex align-items-center justify-content-center text-muted">
+                    No Image
+                  </div>
+                )}
+                {post.category && (
+                  <Badge bg="primary" className="position-absolute top-0 end-0 m-3 shadow-sm">
+                    {post.category.name}
+                  </Badge>
+                )}
+              </div>
+              <Card.Body className="d-flex flex-column">
+                <Card.Title className="fs-5 mb-3 lh-base">{post.title}</Card.Title>
+                <Card.Text className="text-muted small mb-4 flex-grow-1">
+                  {post.excerpt && post.excerpt.length > 100
+                    ? `${post.excerpt.substring(0, 100)}...`
+                    : post.excerpt}
+                </Card.Text>
+                <Link to={`/posts/${post.slug}`} className="d-inline-flex align-items-center gap-2 text-primary fw-medium text-decoration-none mt-auto">
+                  Read Article <FiArrowRight />
+                </Link>
               </Card.Body>
+              <Card.Footer className="d-flex justify-content-between align-items-center text-muted small pb-3 pt-0 border-0">
+                <span>{new Date(post.publishedAt).toLocaleDateString()}</span>
+                <span className="d-flex align-items-center gap-3">
+                  <span className="d-flex align-items-center gap-1"><FiEye /> {post.viewCount}</span>
+                  <span className="d-flex align-items-center gap-1"><FiHeart /> {post.likeCount}</span>
+                  <span className="d-flex align-items-center gap-1"><FiMessageCircle /> {post.commentCount}</span>
+                </span>
+              </Card.Footer>
             </Card>
           </Col>
         ))}
       </Row>
 
       {/* Pagination */}
-      <nav className="mt-4">
-        <ul className="pagination justify-content-center">
-          <li className={`page-item ${page === 0 ? 'disabled' : ''}`}>
-            <button className="page-link" onClick={() => setPage(page - 1)} disabled={page === 0}>
-              Previous
+      {totalPages > 1 && (
+        <nav className="mt-5 d-flex justify-content-center">
+          <div className="pagination shadow-sm rounded-pill overflow-hidden bg-surface border border-secondary">
+            <button
+              className={`page-link border-0 bg-transparent py-2 px-3 ${page === 0 ? 'text-muted' : 'text-primary'}`}
+              onClick={() => setPage(page - 1)}
+              disabled={page === 0}
+            >
+              <FiChevronLeft size={20} />
             </button>
-          </li>
-          {[...Array(totalPages)].map((_, i) => (
-            <li key={i} className={`page-item ${page === i ? 'active' : ''}`}>
-              <button className="page-link" onClick={() => setPage(i)}>
+            {[...Array(totalPages)].map((_, i) => (
+              <button
+                key={i}
+                className={`page-link border-0 py-2 px-3 fw-medium ${page === i ? 'bg-primary text-white' : 'bg-transparent text-muted'}`}
+                onClick={() => setPage(i)}
+              >
                 {i + 1}
               </button>
-            </li>
-          ))}
-          <li className={`page-item ${page === totalPages - 1 ? 'disabled' : ''}`}>
-            <button className="page-link" onClick={() => setPage(page + 1)} disabled={page === totalPages - 1}>
-              Next
+            ))}
+            <button
+              className={`page-link border-0 bg-transparent py-2 px-3 ${page === totalPages - 1 ? 'text-muted' : 'text-primary'}`}
+              onClick={() => setPage(page + 1)}
+              disabled={page === totalPages - 1}
+            >
+              <FiChevronRight size={20} />
             </button>
-          </li>
-        </ul>
-      </nav>
+          </div>
+        </nav>
+      )}
     </Container>
   );
 };

@@ -1,0 +1,172 @@
+import React, { useState, useEffect } from 'react';
+import { Form, Button, Card, Spinner, Badge } from 'react-bootstrap';
+import { FiSave, FiX, FiImage } from 'react-icons/fi';
+import { categoriesAPI } from '../services/api';
+
+const PostForm = ({ initialData, onSubmit, onCancel, isSubmitting }) => {
+    const [formData, setFormData] = useState({
+        title: '',
+        content: '',
+        excerpt: '',
+        categoryId: '',
+        subcategoryId: '',
+        featuredImage: '',
+        status: 'DRAFT',
+        ...initialData
+    });
+
+    const [categories, setCategories] = useState([]);
+    const [loading, setLoading] = useState(true);
+
+    useEffect(() => {
+        const fetchCategories = async () => {
+            try {
+                const res = await categoriesAPI.getAllCategories();
+                setCategories(res.data);
+            } catch (error) {
+                console.error('Failed to load categories', error);
+            } finally {
+                setLoading(false);
+            }
+        };
+        fetchCategories();
+    }, []);
+
+    const handleChange = (e) => {
+        const { name, value } = e.target;
+        setFormData(prev => ({ ...prev, [name]: value }));
+    };
+
+    const handleSubmit = (e) => {
+        e.preventDefault();
+        onSubmit(formData);
+    };
+
+    if (loading) return <div className="text-center p-5"><Spinner animation="border" variant="primary" /></div>;
+
+    return (
+        <Form onSubmit={handleSubmit}>
+            <Card className="border-0 shadow-sm mb-4">
+                <Card.Body className="p-4 p-md-5">
+                    <h4 className="mb-4 d-flex align-items-center gap-2">
+                        <span className="bg-primary text-white d-inline-flex align-items-center justify-content-center rounded-circle" style={{ width: 32, height: 32, fontSize: '1rem' }}>1</span>
+                        Basic Information
+                    </h4>
+
+                    <Form.Group className="mb-4">
+                        <Form.Label>Post Title</Form.Label>
+                        <Form.Control
+                            type="text"
+                            name="title"
+                            value={formData.title}
+                            onChange={handleChange}
+                            placeholder="Enter an engaging title"
+                            required
+                            className="form-control-lg"
+                        />
+                    </Form.Group>
+
+                    <Form.Group className="mb-4">
+                        <Form.Label>Excerpt</Form.Label>
+                        <Form.Control
+                            as="textarea"
+                            name="excerpt"
+                            rows={2}
+                            value={formData.excerpt}
+                            onChange={handleChange}
+                            placeholder="Write a brief summary to hook readers..."
+                        />
+                    </Form.Group>
+
+                    <div className="row">
+                        <div className="col-md-6 mb-4">
+                            <Form.Group>
+                                <Form.Label>Category</Form.Label>
+                                <Form.Select
+                                    name="categoryId"
+                                    value={formData.categoryId}
+                                    onChange={handleChange}
+                                    required
+                                >
+                                    <option value="">Select a Category</option>
+                                    {categories.map(cat => (
+                                        <option key={cat.id} value={cat.id}>{cat.name}</option>
+                                    ))}
+                                </Form.Select>
+                            </Form.Group>
+                        </div>
+
+                        <div className="col-md-6 mb-4">
+                            <Form.Group>
+                                <Form.Label>Status</Form.Label>
+                                <Form.Select
+                                    name="status"
+                                    value={formData.status}
+                                    onChange={handleChange}
+                                >
+                                    <option value="DRAFT">Draft</option>
+                                    <option value="PUBLISHED">Published</option>
+                                    <option value="ARCHIVED">Archived</option>
+                                </Form.Select>
+                            </Form.Group>
+                        </div>
+                    </div>
+                </Card.Body>
+            </Card>
+
+            <Card className="border-0 shadow-sm mb-4">
+                <Card.Body className="p-4 p-md-5">
+                    <h4 className="mb-4 d-flex align-items-center gap-2">
+                        <span className="bg-primary text-white d-inline-flex align-items-center justify-content-center rounded-circle" style={{ width: 32, height: 32, fontSize: '1rem' }}>2</span>
+                        Media & Content
+                    </h4>
+
+                    <Form.Group className="mb-4">
+                        <Form.Label className="d-flex align-items-center gap-2"><FiImage /> Featured Image URL</Form.Label>
+                        <Form.Control
+                            type="url"
+                            name="featuredImage"
+                            value={formData.featuredImage}
+                            onChange={handleChange}
+                            placeholder="https://example.com/image.jpg"
+                        />
+                        {formData.featuredImage && (
+                            <div className="mt-3 rounded overflow-hidden shadow-sm" style={{ height: '200px', width: '300px' }}>
+                                <img src={formData.featuredImage} alt="Preview" className="w-100 h-100 object-fit-cover" />
+                            </div>
+                        )}
+                    </Form.Group>
+
+                    <Form.Group className="mb-4">
+                        <Form.Label className="d-flex justify-content-between">
+                            <span>Post Content</span>
+                            <Badge bg="secondary" className="fw-normal">Markdown Supported</Badge>
+                        </Form.Label>
+                        <Form.Control
+                            as="textarea"
+                            name="content"
+                            rows={15}
+                            value={formData.content}
+                            onChange={handleChange}
+                            placeholder="# Heading 1&#10;&#10;Write your post content here using markdown..."
+                            required
+                            className="font-monospace bg-dark text-light border-secondary"
+                        />
+                    </Form.Group>
+                </Card.Body>
+            </Card>
+
+            <div className="d-flex justify-content-between align-items-center pt-3 border-top border-secondary">
+                <Button variant="outline-secondary" type="button" onClick={onCancel} className="d-flex align-items-center gap-2">
+                    <FiX /> Cancel
+                </Button>
+                <Button variant="primary" type="submit" disabled={isSubmitting} className="d-flex align-items-center gap-2 px-4">
+                    {isSubmitting ? <Spinner size="sm" /> : <FiSave />}
+                    {isSubmitting ? 'Saving...' : 'Save Post'}
+                </Button>
+            </div>
+        </Form>
+    );
+};
+
+export default PostForm;

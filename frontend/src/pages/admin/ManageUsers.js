@@ -1,0 +1,256 @@
+import React, { useState, useEffect } from 'react';
+import { Table, Button, Spinner, Badge, Form, Alert, Modal } from 'react-bootstrap';
+import { FiEdit2, FiTrash2, FiUserPlus, FiCheckCircle, FiUsers } from 'react-icons/fi';
+import apiClient from '../../utils/apiClient'; // Assuming we can use apiClient directly or usersAPI
+
+// NOTE: Since we only added admin endpoints to UserController, we will call them via apiClient directly.
+const ManageUsers = () => {
+    const [users, setUsers] = useState([]);
+    const [loading, setLoading] = useState(true);
+    const [error, setError] = useState(null);
+
+    // Modal states
+    const [showModal, setShowModal] = useState(false);
+    const [modalMode, setModalMode] = useState('CREATE'); // 'CREATE' or 'EDIT'
+    const [currentUser, setCurrentUser] = useState(null);
+
+    // Form state
+    const [formData, setFormData] = useState({
+        username: '',
+        email: '',
+        password: '',
+        firstName: '',
+        lastName: '',
+        role: 'VIEWER'
+    });
+    const [formError, setFormError] = useState('');
+    const [formSubmitting, setFormSubmitting] = useState(false);
+
+    useEffect(() => {
+        fetchUsers();
+    }, []);
+
+    const fetchUsers = async () => {
+        try {
+            setLoading(true);
+            // We must use absolute path apiClient due to backend mapping being /api
+            const { data } = await apiClient.get('/users');
+            setUsers(data);
+            setError(null);
+        } catch (err) {
+            setError('Failed to load users.');
+            console.error(err);
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    const handleDelete = async (userId) => {
+        if (window.confirm("Are you sure you want to delete this user? This action cannot be undone.")) {
+            try {
+                await apiClient.delete(`/users/${userId}`);
+                setUsers(users.filter(u => u.id !== userId));
+            } catch (err) {
+                alert('Failed to delete user.');
+            }
+        }
+    };
+
+    const handleShowCreateModal = () => {
+        setModalMode('CREATE');
+        setFormData({ username: '', email: '', password: '', firstName: '', lastName: '', role: 'VIEWER' });
+        setFormError('');
+        setShowModal(true);
+    };
+
+    const handleShowEditModal = (user) => {
+        setModalMode('EDIT');
+        setCurrentUser(user);
+        setFormData({ role: user.role || 'VIEWER' });
+        setFormError('');
+        setShowModal(true);
+    };
+
+    const handleSubmit = async (e) => {
+        e.preventDefault();
+        setFormError('');
+        setFormSubmitting(true);
+
+        try {
+            if (modalMode === 'CREATE') {
+                const payload = { ...formData };
+                await apiClient.post('/users', payload);
+            } else {
+                // Change Role
+                const payload = { role: formData.role };
+                await apiClient.put(`/users/${currentUser.id}/role`, null, { params: payload });
+            }
+            setShowModal(false);
+            fetchUsers(); // Refresh the list
+        } catch (err) {
+            setFormError(err.response?.data?.message || 'Action failed.');
+            console.error(err);
+        } finally {
+            setFormSubmitting(false);
+        }
+    };
+
+    if (loading) return <div className="text-center py-5"><Spinner animation="border" variant="primary" /></div>;
+
+    return (
+        <div>
+            <div className="d-flex justify-content-between align-items-center mb-4">
+                <div>
+                    <h2 className="mb-1 fw-bold text-white d-flex align-items-center gap-2">
+                        <FiUsers /> User Management
+                    </h2>
+                    <p className="text-muted mb-0">View, create, and manage user roles</p>
+                </div>
+                <Button variant="primary" className="d-flex align-items-center gap-2 rounded-pill px-3" onClick={handleShowCreateModal}>
+                    <FiUserPlus /> Create User
+                </Button>
+            </div>
+
+            {error ? (
+                <Alert variant="danger">{error}</Alert>
+            ) : (
+                <div className="table-responsive">
+                    <Table className="table-dark table-hover table-borderless align-middle mb-0" style={{ backgroundColor: 'var(--bg-surface)' }}>
+                        <thead className="border-bottom border-secondary text-uppercase text-muted sticky-top bg-surface" style={{ fontSize: '0.8rem', letterSpacing: '0.05em' }}>
+                            <tr>
+                                <th className="py-3 px-4">User</th>
+                                <th className="py-3">Email</th>
+                                <th className="py-3">Role</th>
+                                <th className="py-3">Joined</th>
+                                <th className="py-3 text-end px-4">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {users.map(user => (
+                                <tr key={user.id} className="border-bottom border-secondary border-opacity-50">
+                                    <td className="py-3 px-4 fw-medium text-white">{user.username}</td>
+                                    <td className="py-3 text-muted">{user.email}</td>
+                                    <td className="py-3">
+                                        <Badge bg={user.role === 'ADMIN' || user.role === 'SUPERUSER' ? 'danger' : user.role === 'WRITER' ? 'success' : 'secondary'} className="fw-normal bg-opacity-75">
+                                            {user.role || 'VIEWER'}
+                                        </Badge>
+                                    </td>
+                                    <td className="py-3 text-muted small">
+                                        {new Date(user.createdAt).toLocaleDateString()}
+                                    </td>
+                                    <td className="py-3 text-end px-4">
+                                        <div className="d-flex justify-content-end gap-2">
+                                            <Button variant="outline-primary" size="sm" className="rounded-circle p-2 d-flex align-items-center justify-content-center" style={{ width: 32, height: 32 }} onClick={() => handleShowEditModal(user)}>
+                                                <FiEdit2 size={14} />
+                                            </Button>
+                                            <Button variant="outline-danger" size="sm" className="rounded-circle p-2 d-flex align-items-center justify-content-center" style={{ width: 32, height: 32 }} onClick={() => handleDelete(user.id)} disabled={user.role === 'ADMIN' || user.role === 'SUPERUSER'}>
+                                                <FiTrash2 size={14} />
+                                            </Button>
+                                        </div>
+                                    </td>
+                                </tr>
+                            ))}
+                            {users.length === 0 && (
+                                <tr>
+                                    <td colSpan="5" className="text-center py-5 text-muted">No users found.</td>
+                                </tr>
+                            )}
+                        </tbody>
+                    </Table>
+                </div>
+            )}
+
+            {/* Create / Edit Modal */}
+            <Modal show={showModal} onHide={() => setShowModal(false)} centered contentClassName="bg-surface border-secondary text-white">
+                <Modal.Header closeButton closeVariant="white" className="border-secondary">
+                    <Modal.Title>{modalMode === 'CREATE' ? 'Create New User' : 'Edit User Role'}</Modal.Title>
+                </Modal.Header>
+                <Modal.Body className="p-4">
+                    {formError && <Alert variant="danger">{formError}</Alert>}
+                    <Form onSubmit={handleSubmit}>
+                        {modalMode === 'CREATE' && (
+                            <>
+                                <Form.Group className="mb-3">
+                                    <Form.Label>Username</Form.Label>
+                                    <Form.Control
+                                        type="text"
+                                        required
+                                        value={formData.username}
+                                        onChange={(e) => setFormData({ ...formData, username: e.target.value })}
+                                        className="bg-dark text-light border-secondary"
+                                    />
+                                </Form.Group>
+                                <Form.Group className="mb-3">
+                                    <Form.Label>Email</Form.Label>
+                                    <Form.Control
+                                        type="email"
+                                        required
+                                        value={formData.email}
+                                        onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+                                        className="bg-dark text-light border-secondary"
+                                    />
+                                </Form.Group>
+                                <Form.Group className="mb-3">
+                                    <Form.Label>First Name</Form.Label>
+                                    <Form.Control
+                                        type="text"
+                                        required
+                                        value={formData.firstName}
+                                        onChange={(e) => setFormData({ ...formData, firstName: e.target.value })}
+                                        className="bg-dark text-light border-secondary"
+                                    />
+                                </Form.Group>
+                                <Form.Group className="mb-3">
+                                    <Form.Label>Last Name</Form.Label>
+                                    <Form.Control
+                                        type="text"
+                                        required
+                                        value={formData.lastName}
+                                        onChange={(e) => setFormData({ ...formData, lastName: e.target.value })}
+                                        className="bg-dark text-light border-secondary"
+                                    />
+                                </Form.Group>
+                                <Form.Group className="mb-3">
+                                    <Form.Label>Password</Form.Label>
+                                    <Form.Control
+                                        type="password"
+                                        required
+                                        value={formData.password}
+                                        onChange={(e) => setFormData({ ...formData, password: e.target.value })}
+                                        className="bg-dark text-light border-secondary"
+                                    />
+                                </Form.Group>
+                            </>
+                        )}
+
+                        <Form.Group className="mb-4">
+                            <Form.Label>Role</Form.Label>
+                            <Form.Select
+                                value={formData.role}
+                                onChange={(e) => setFormData({ ...formData, role: e.target.value })}
+                                className="bg-dark text-light border-secondary"
+                            >
+                                <option value="VIEWER">VIEWER</option>
+                                <option value="WRITER">WRITER</option>
+                                <option value="EDITOR">EDITOR</option>
+                                <option value="ADMIN">ADMIN</option>
+                            </Form.Select>
+                        </Form.Group>
+
+                        <div className="d-flex justify-content-end gap-2 pt-3 border-top border-secondary">
+                            <Button variant="outline-secondary" onClick={() => setShowModal(false)} className="rounded-pill px-3">
+                                Cancel
+                            </Button>
+                            <Button variant="primary" type="submit" disabled={formSubmitting} className="rounded-pill px-4 d-flex align-items-center gap-2">
+                                {formSubmitting ? <Spinner size="sm" /> : <FiCheckCircle />} Save
+                            </Button>
+                        </div>
+                    </Form>
+                </Modal.Body>
+            </Modal>
+
+        </div>
+    );
+};
+
+export default ManageUsers;
