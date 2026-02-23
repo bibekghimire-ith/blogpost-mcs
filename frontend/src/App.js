@@ -22,16 +22,16 @@ function App() {
   return (
     <Router>
       <AuthProvider>
-        <div className="d-flex flex-column min-vh-100">
+        <div className="app-container">
           <NavBar />
-          <main className="flex-grow-1 bg-dark text-light">
+          <main>
             <Routes>
               <Route path="/" element={<Home />} />
               <Route path="/posts" element={<PostsList />} />
               <Route path="/posts/:slug" element={<PostDetail />} />
               <Route path="/login" element={<Login />} />
               <Route path="/register" element={<Register />} />
-              {/* Protected routes */}
+
               <Route
                 path="/admin/posts/create"
                 element={
@@ -49,7 +49,6 @@ function App() {
                 }
               />
 
-              {/* Admin Dashboard Nested Routes */}
               <Route
                 path="/admin"
                 element={
@@ -63,11 +62,18 @@ function App() {
                 <Route path="posts" element={<ManagePosts />} />
                 <Route path="categories" element={<ManageCategories />} />
               </Route>
-
             </Routes>
           </main>
-          <footer className="bg-dark border-top mt-auto py-4 text-center text-muted">
-            <p>&copy; 2024 News Portal. All rights reserved.</p>
+
+          <footer style={{
+            marginTop: '40px',
+            padding: '20px 0',
+            borderTop: '1px solid var(--border-color)',
+            textAlign: 'center',
+            fontSize: '0.8rem',
+            color: 'var(--text-muted)'
+          }}>
+            <p>&copy; {new Date().getFullYear()} ByteFeed | Tech News Reimagined</p>
           </footer>
         </div>
       </AuthProvider>

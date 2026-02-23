@@ -4,6 +4,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.web.servlet.config.annotation.CorsRegistry;
+import org.springframework.web.servlet.config.annotation.ResourceHandlerRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
@@ -14,6 +15,9 @@ public class WebConfig implements WebMvcConfigurer {
 
     @Value("${app.cors.allowed-origins}")
     private String allowedOriginsStr;
+
+    @Value("${app.upload.dir:uploads}")
+    private String uploadDir;
 
     @Value("${app.cors.allowed-methods}")
     private String allowedMethodsStr;
@@ -45,6 +49,16 @@ public class WebConfig implements WebMvcConfigurer {
                 .allowedHeaders(headers)
                 .maxAge(maxAge)
                 .allowCredentials(true);
+    }
+
+    @Override
+    public void addResourceHandlers(ResourceHandlerRegistry registry) {
+        String path = uploadDir.startsWith("/") ? "file:" + uploadDir : "file:./" + uploadDir;
+        if (!path.endsWith("/"))
+            path += "/";
+
+        registry.addResourceHandler("/uploads/**")
+                .addResourceLocations(path);
     }
 
     @Bean

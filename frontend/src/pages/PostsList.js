@@ -1,8 +1,8 @@
 import React, { useEffect, useState } from 'react';
-import { Container, Row, Col, Card, Spinner, Form, Badge } from 'react-bootstrap';
+import { Spinner } from 'react-bootstrap';
 import { Link } from 'react-router-dom';
 import { postsAPI, categoriesAPI } from '../services/api';
-import { FiEye, FiHeart, FiMessageCircle, FiArrowRight, FiFilter, FiChevronLeft, FiChevronRight } from 'react-icons/fi';
+import { formatDistanceToNow } from 'date-fns';
 
 const PostsList = () => {
   const [posts, setPosts] = useState([]);
@@ -21,9 +21,9 @@ const PostsList = () => {
 
         let response;
         if (selectedCategory) {
-          response = await postsAPI.getPostsByCategory(selectedCategory, page, 10);
+          response = await postsAPI.getPostsByCategory(selectedCategory, page, 30);
         } else {
-          response = await postsAPI.getAllPosts(page, 10);
+          response = await postsAPI.getAllPosts(page, 30);
         }
         setPosts(response.data.content);
         setTotalPages(response.data.totalPages);
@@ -41,113 +41,83 @@ const PostsList = () => {
     setPage(0);
   };
 
-  if (loading) {
-    return <div className="text-center mt-5"><Spinner animation="border" /></div>;
+  if (loading && page === 0) {
+    return <div className="text-center mt-5"><Spinner animation="border" variant="warning" /></div>;
   }
 
   return (
-    <Container className="py-5">
-      <div className="d-flex justify-content-between align-items-end mb-4 border-bottom border-secondary pb-3">
-        <h1 className="mb-0 fs-2 fw-bold">📰 All Posts</h1>
-
-        {/* Filter */}
-        <Form className="d-flex align-items-center gap-2">
-          <FiFilter className="text-muted" />
-          <Form.Select
-            value={selectedCategory}
-            onChange={handleCategoryChange}
-            className="form-select-sm border-secondary shadow-sm"
-            style={{ minWidth: '180px', borderRadius: 'var(--radius-md)' }}
-          >
-            <option value="">All Categories</option>
-            {categories.map((category) => (
-              <option key={category.id} value={category.id}>
-                {category.name}
-              </option>
-            ))}
-          </Form.Select>
-        </Form>
+    <div className="content-wrapper">
+      <div style={{ marginBottom: '15px', color: 'var(--text-muted)', fontSize: '0.9rem' }}>
+        Filter:
+        <select
+          value={selectedCategory}
+          onChange={handleCategoryChange}
+          style={{
+            marginLeft: '10px',
+            backgroundColor: 'var(--bg-dark)',
+            color: 'var(--text-main)',
+            border: '1px solid var(--border-color)',
+            fontSize: '0.8rem',
+            padding: '2px 5px'
+          }}
+        >
+          <option value="">All Categories</option>
+          {categories.map((c) => (
+            <option key={c.id} value={c.id}>{c.name}</option>
+          ))}
+        </select>
       </div>
 
-      {/* Posts Grid */}
-      <Row className="g-4">
-        {posts.map((post) => (
-          <Col lg={4} md={6} key={post.id}>
-            <Card className="h-100 border-0">
-              <div className="position-relative overflow-hidden" style={{ aspectRatio: '16/9' }}>
-                {post.featuredImage ? (
-                  <Card.Img
-                    variant="top"
-                    src={post.featuredImage}
-                    alt={post.title}
-                    style={{ objectFit: 'cover', width: '100%', height: '100%' }}
-                  />
-                ) : (
-                  <div className="w-100 h-100 bg-secondary d-flex align-items-center justify-content-center text-muted">
-                    No Image
-                  </div>
-                )}
+      <div className="hn-list">
+        {posts.map((post, index) => (
+          <div key={post.id} className="hn-item">
+            <div className="hn-item-number">{page * 30 + index + 1}.</div>
+            <div className="hn-item-content">
+              <div className="hn-title-row">
+                <span className="upvote">▲</span>
+                <Link to={`/posts/${post.slug}`} className="hn-title">
+                  {post.title}
+                </Link>
                 {post.category && (
-                  <Badge bg="primary" className="position-absolute top-0 end-0 m-3 shadow-sm">
-                    {post.category.name}
-                  </Badge>
+                  <Link to={`/category/${post.category.slug}`} className="hn-domain">
+                    ({post.category.name})
+                  </Link>
                 )}
               </div>
-              <Card.Body className="d-flex flex-column">
-                <Card.Title className="fs-5 mb-3 lh-base">{post.title}</Card.Title>
-                <Card.Text className="text-muted small mb-4 flex-grow-1">
-                  {post.excerpt && post.excerpt.length > 100
-                    ? `${post.excerpt.substring(0, 100)}...`
-                    : post.excerpt}
-                </Card.Text>
-                <Link to={`/posts/${post.slug}`} className="d-inline-flex align-items-center gap-2 text-primary fw-medium text-decoration-none mt-auto">
-                  Read Article <FiArrowRight />
-                </Link>
-              </Card.Body>
-              <Card.Footer className="d-flex justify-content-between align-items-center text-muted small pb-3 pt-0 border-0">
-                <span>{new Date(post.publishedAt).toLocaleDateString()}</span>
-                <span className="d-flex align-items-center gap-3">
-                  <span className="d-flex align-items-center gap-1"><FiEye /> {post.viewCount}</span>
-                  <span className="d-flex align-items-center gap-1"><FiHeart /> {post.likeCount}</span>
-                  <span className="d-flex align-items-center gap-1"><FiMessageCircle /> {post.commentCount}</span>
-                </span>
-              </Card.Footer>
-            </Card>
-          </Col>
-        ))}
-      </Row>
-
-      {/* Pagination */}
-      {totalPages > 1 && (
-        <nav className="mt-5 d-flex justify-content-center">
-          <div className="pagination shadow-sm rounded-pill overflow-hidden bg-surface border border-secondary">
-            <button
-              className={`page-link border-0 bg-transparent py-2 px-3 ${page === 0 ? 'text-muted' : 'text-primary'}`}
-              onClick={() => setPage(page - 1)}
-              disabled={page === 0}
-            >
-              <FiChevronLeft size={20} />
-            </button>
-            {[...Array(totalPages)].map((_, i) => (
-              <button
-                key={i}
-                className={`page-link border-0 py-2 px-3 fw-medium ${page === i ? 'bg-primary text-white' : 'bg-transparent text-muted'}`}
-                onClick={() => setPage(i)}
-              >
-                {i + 1}
-              </button>
-            ))}
-            <button
-              className={`page-link border-0 bg-transparent py-2 px-3 ${page === totalPages - 1 ? 'text-muted' : 'text-primary'}`}
-              onClick={() => setPage(page + 1)}
-              disabled={page === totalPages - 1}
-            >
-              <FiChevronRight size={20} />
-            </button>
+              <div className="hn-meta">
+                <span>{post.viewCount} points</span> by{' '}
+                <Link to={`/user/${post.author?.username}`}>{post.author?.username || 'unknown'}</Link>{' '}
+                <span>
+                  {post.publishedAt ? formatDistanceToNow(new Date(post.publishedAt), { addSuffix: true }) : 'recently'}
+                </span>{' '}
+                | <Link to={`/posts/${post.slug}`}>{post.commentCount || 0} comments</Link>
+              </div>
+            </div>
           </div>
-        </nav>
+        ))}
+      </div>
+
+      {totalPages > 1 && (
+        <div style={{ marginTop: '20px', paddingLeft: '35px', display: 'flex', gap: '10px' }}>
+          {page > 0 && (
+            <button
+              onClick={() => setPage(page - 1)}
+              style={{ background: 'none', border: 'none', color: 'var(--text-main)', fontWeight: 'bold', cursor: 'pointer', padding: 0 }}
+            >
+              &lt; Prev
+            </button>
+          )}
+          {page < totalPages - 1 && (
+            <button
+              onClick={() => setPage(page + 1)}
+              style={{ background: 'none', border: 'none', color: 'var(--text-main)', fontWeight: 'bold', cursor: 'pointer', padding: 0 }}
+            >
+              More
+            </button>
+          )}
+        </div>
       )}
-    </Container>
+    </div>
   );
 };
 
