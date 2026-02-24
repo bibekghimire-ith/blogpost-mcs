@@ -35,6 +35,16 @@ export const commentsAPI = {
   getPostComments: (postId, page = 0, size = 10) => apiClient.get(`/comments/post/${postId}?page=${page}&size=${size}`),
   createComment: (postId, data) => apiClient.post(`/comments/post/${postId}`, data),
   deleteComment: (commentId) => apiClient.delete(`/comments/${commentId}`),
+  likeComment: (commentId) => apiClient.post(`/comments/${commentId}/like`),
+  unlikeComment: (commentId) => apiClient.post(`/comments/${commentId}/unlike`),
+};
+
+// Notifications API
+export const notificationsAPI = {
+  getNotifications: (page = 0, size = 20) => apiClient.get(`/notifications?page=${page}&size=${size}`),
+  getUnreadCount: () => apiClient.get('/notifications/unread-count'),
+  markAsRead: (id) => apiClient.post(`/notifications/${id}/read`),
+  markAllAsRead: () => apiClient.post('/notifications/read-all'),
 };
 
 // Users API

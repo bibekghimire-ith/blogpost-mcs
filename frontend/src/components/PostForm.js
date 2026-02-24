@@ -1,6 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { Form, Button, Card, Spinner, Badge } from 'react-bootstrap';
-import { FiSave, FiX, FiImage } from 'react-icons/fi';
+import { FiSave, FiX, FiImage, FiEdit2, FiEye } from 'react-icons/fi';
+import ReactMarkdown from 'react-markdown';
+import remarkGfm from 'remark-gfm';
 import { categoriesAPI } from '../services/api';
 
 const PostForm = ({ initialData, onSubmit, onCancel, isSubmitting }) => {
@@ -14,6 +16,8 @@ const PostForm = ({ initialData, onSubmit, onCancel, isSubmitting }) => {
         status: 'DRAFT',
         ...initialData
     });
+
+    const [activeTab, setActiveTab] = useState('write'); // 'write' or 'preview'
 
     const [categories, setCategories] = useState([]);
     const [loading, setLoading] = useState(true);
@@ -137,22 +141,57 @@ const PostForm = ({ initialData, onSubmit, onCancel, isSubmitting }) => {
                         )}
                     </Form.Group>
 
-                    <Form.Group className="mb-4">
-                        <Form.Label className="d-flex justify-content-between">
-                            <span>Post Content</span>
+                    <div className="mb-4">
+                        <div className="d-flex justify-content-between align-items-center mb-2">
+                            <Form.Label className="mb-0">Post Content</Form.Label>
                             <Badge bg="secondary" className="fw-normal">Markdown Supported</Badge>
-                        </Form.Label>
-                        <Form.Control
-                            as="textarea"
-                            name="content"
-                            rows={15}
-                            value={formData.content}
-                            onChange={handleChange}
-                            placeholder="# Heading 1&#10;&#10;Write your post content here using markdown..."
-                            required
-                            className="font-monospace bg-dark text-light border-secondary"
-                        />
-                    </Form.Group>
+                        </div>
+
+                        <div className="d-flex border-bottom border-secondary mb-3">
+                            <button
+                                type="button"
+                                className={`btn btn-link py-2 px-3 text-decoration-none d-flex align-items-center gap-2 ${activeTab === 'write' ? 'text-primary border-bottom border-primary border-2' : 'text-muted'}`}
+                                onClick={() => setActiveTab('write')}
+                                style={{ borderRadius: 0, marginBottom: -1 }}
+                            >
+                                <FiEdit2 size={16} /> Write
+                            </button>
+                            <button
+                                type="button"
+                                className={`btn btn-link py-2 px-3 text-decoration-none d-flex align-items-center gap-2 ${activeTab === 'preview' ? 'text-primary border-bottom border-primary border-2' : 'text-muted'}`}
+                                onClick={() => setActiveTab('preview')}
+                                style={{ borderRadius: 0, marginBottom: -1 }}
+                            >
+                                <FiEye size={16} /> Preview
+                            </button>
+                        </div>
+
+                        {activeTab === 'write' ? (
+                            <Form.Control
+                                as="textarea"
+                                name="content"
+                                rows={15}
+                                value={formData.content}
+                                onChange={handleChange}
+                                placeholder="# Heading 1&#10;&#10;Write your post content here using markdown..."
+                                required
+                                className="font-monospace bg-dark text-light border-secondary"
+                            />
+                        ) : (
+                            <div
+                                className="bg-dark text-light p-3 border border-secondary rounded font-monospace overflow-auto"
+                                style={{ minHeight: '380px', maxHeight: '600px' }}
+                            >
+                                {formData.content ? (
+                                    <ReactMarkdown remarkPlugins={[remarkGfm]}>
+                                        {formData.content}
+                                    </ReactMarkdown>
+                                ) : (
+                                    <span className="text-muted italic">Nothing to preview...</span>
+                                )}
+                            </div>
+                        )}
+                    </div>
                 </Card.Body>
             </Card>
 

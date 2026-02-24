@@ -2,6 +2,7 @@ package com.newsportal.dto;
 
 import lombok.*;
 import java.time.LocalDateTime;
+import java.util.List;
 
 @Data
 @NoArgsConstructor
@@ -16,4 +17,7 @@ public class CommentDTO {
     private UserDTO author;
     private Long postId;
     private Long parentCommentId;
+    private Long likeCount;
+    private Boolean isLikedByUser;
+    private List<CommentDTO> replies;
 }

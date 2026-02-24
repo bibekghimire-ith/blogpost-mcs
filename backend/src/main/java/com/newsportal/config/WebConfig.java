@@ -1,5 +1,9 @@
 package com.newsportal.config;
 
+import java.io.File;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -53,12 +57,13 @@ public class WebConfig implements WebMvcConfigurer {
 
     @Override
     public void addResourceHandlers(ResourceHandlerRegistry registry) {
-        String path = uploadDir.startsWith("/") ? "file:" + uploadDir : "file:./" + uploadDir;
-        if (!path.endsWith("/"))
-            path += "/";
+        Path uploadPath = Paths.get(uploadDir).toAbsolutePath().normalize();
+        String location = uploadPath.toUri().toString();
+        if (!location.endsWith("/"))
+            location += "/";
 
         registry.addResourceHandler("/uploads/**")
-                .addResourceLocations(path);
+                .addResourceLocations(location);
     }
 
     @Bean

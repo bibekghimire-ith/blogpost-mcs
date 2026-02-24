@@ -37,6 +37,7 @@ public class Post {
     private PostStatus status;
 
     @Column(nullable = false)
+    @Builder.Default
     private Long viewCount = 0L;
 
     @Column(name = "created_at", nullable = false, updatable = false)
@@ -62,12 +63,21 @@ public class Post {
 
     @ManyToMany
     @JoinTable(name = "post_tags", joinColumns = @JoinColumn(name = "post_id"), inverseJoinColumns = @JoinColumn(name = "tag_id"))
+    @Builder.Default
+    @ToString.Exclude
+    @EqualsAndHashCode.Exclude
     private Set<Tag> tags = new HashSet<>();
 
     @OneToMany(mappedBy = "post", cascade = CascadeType.ALL, orphanRemoval = true)
+    @Builder.Default
+    @ToString.Exclude
+    @EqualsAndHashCode.Exclude
     private List<Comment> comments = new ArrayList<>();
 
     @ManyToMany(mappedBy = "likedPosts")
+    @Builder.Default
+    @ToString.Exclude
+    @EqualsAndHashCode.Exclude
     private Set<User> likedByUsers = new HashSet<>();
 
     @PrePersist

@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Table, Button, Spinner, Alert, Form, InputGroup } from 'react-bootstrap';
+import { Table, Button, Spinner, Alert, Form, InputGroup, Card } from 'react-bootstrap';
 import { FiFolderPlus, FiTrash2 } from 'react-icons/fi';
 import { categoriesAPI } from '../../services/api';
 
@@ -54,45 +54,49 @@ const ManageCategories = () => {
 
     return (
         <div>
-            <div className="mb-5">
-                <h2 className="mb-1 fw-bold text-white d-flex align-items-center gap-2">
-                    <FiFolderPlus /> Manage Categories
-                </h2>
-                <p className="text-muted mb-0">Organize articles via categories</p>
+            <div className="mb-4 d-flex justify-content-between align-items-end">
+                <div>
+                    <h2 className="mb-1 fw-bold text-white d-flex align-items-center gap-2">
+                        <FiFolderPlus className="text-primary" /> Categories
+                    </h2>
+                    <p className="text-muted mb-0">Manage content organization</p>
+                </div>
             </div>
 
             <div className="row g-4">
                 <div className="col-md-4">
-                    <div className="bg-surface p-4 rounded border border-secondary position-sticky" style={{ top: '20px' }}>
-                        <h5>Add New Category</h5>
-                        <Form onSubmit={handleCreate} className="mt-3">
-                            <Form.Group className="mb-3">
-                                <Form.Label className="text-muted small">Name</Form.Label>
-                                <Form.Control
-                                    type="text"
-                                    placeholder="e.g. Technology"
-                                    value={newCategoryName}
-                                    onChange={(e) => setNewCategoryName(e.target.value)}
-                                    required
-                                    className="bg-dark text-white border-secondary"
-                                />
-                            </Form.Group>
-                            <Form.Group className="mb-4">
-                                <Form.Label className="text-muted small">Description (Optional)</Form.Label>
-                                <Form.Control
-                                    as="textarea"
-                                    rows={3}
-                                    placeholder="Brief description..."
-                                    value={newCategoryDesc}
-                                    onChange={(e) => setNewCategoryDesc(e.target.value)}
-                                    className="bg-dark text-white border-secondary"
-                                />
-                            </Form.Group>
-                            <Button variant="primary" type="submit" disabled={creating} className="w-100 rounded-pill">
-                                {creating ? <Spinner size="sm" /> : 'Create Category'}
-                            </Button>
-                        </Form>
-                    </div>
+                    <Card className="bg-surface border-secondary shadow-sm">
+                        <Card.Body className="p-4">
+                            <h5 className="text-white mb-4">Add New Category</h5>
+                            <Form onSubmit={handleCreate}>
+                                <Form.Group className="mb-3">
+                                    <Form.Label className="text-muted small">Name</Form.Label>
+                                    <Form.Control
+                                        type="text"
+                                        placeholder="e.g. Technology"
+                                        value={newCategoryName}
+                                        onChange={(e) => setNewCategoryName(e.target.value)}
+                                        required
+                                        className="bg-dark text-white border-secondary"
+                                    />
+                                </Form.Group>
+                                <Form.Group className="mb-4">
+                                    <Form.Label className="text-muted small">Description</Form.Label>
+                                    <Form.Control
+                                        as="textarea"
+                                        rows={3}
+                                        placeholder="Brief description..."
+                                        value={newCategoryDesc}
+                                        onChange={(e) => setNewCategoryDesc(e.target.value)}
+                                        className="bg-dark text-white border-secondary"
+                                    />
+                                </Form.Group>
+                                <Button variant="primary" type="submit" disabled={creating} className="w-100 rounded-pill fw-bold">
+                                    {creating ? <Spinner size="sm" /> : 'Create Category'}
+                                </Button>
+                            </Form>
+                        </Card.Body>
+                    </Card>
                 </div>
 
                 <div className="col-md-8">

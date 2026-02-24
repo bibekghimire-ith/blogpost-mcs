@@ -3,6 +3,7 @@ import { Spinner } from 'react-bootstrap';
 import { Link } from 'react-router-dom';
 import { postsAPI } from '../services/api';
 import { formatDistanceToNow } from 'date-fns';
+import CategoryNav from '../components/CategoryNav';
 
 const Home = () => {
   const [posts, setPosts] = useState([]);
@@ -28,10 +29,14 @@ const Home = () => {
 
   return (
     <div className="content-wrapper">
+      <CategoryNav />
       <div className="hn-list">
         {posts.map((post, index) => (
           <div key={post.id} className="hn-item">
             <div className="hn-item-number">{index + 1}.</div>
+            {post.featuredImage && (
+              <img src={post.featuredImage} alt="" className="hn-item-thumbnail" />
+            )}
             <div className="hn-item-content">
               <div className="hn-title-row">
                 <span className="upvote">▲</span>
@@ -39,8 +44,8 @@ const Home = () => {
                   {post.title}
                 </Link>
                 {post.category && (
-                  <Link to={`/category/${post.category.slug}`} className="hn-domain">
-                    ({post.category.name})
+                  <Link to={`/category/${post.category.slug}`} className="category-badge">
+                    {post.category.name}
                   </Link>
                 )}
               </div>

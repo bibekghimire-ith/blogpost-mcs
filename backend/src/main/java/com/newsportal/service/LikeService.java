@@ -1,7 +1,7 @@
 package com.newsportal.service;
 
-import com.newsportal.entity.Post;
-import com.newsportal.entity.User;
+import com.newsportal.entity.*;
+import com.newsportal.repository.CommentRepository;
 import com.newsportal.repository.PostRepository;
 import com.newsportal.repository.UserRepository;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -14,7 +14,13 @@ public class LikeService {
     private PostRepository postRepository;
 
     @Autowired
+    private CommentRepository commentRepository;
+
+    @Autowired
     private UserRepository userRepository;
+
+    @Autowired
+    private NotificationService notificationService;
 
     public void likePost(Long postId, User user) {
         Post post = postRepository.findById(postId)
@@ -45,5 +51,39 @@ public class LikeService {
                 .orElseThrow(() -> new RuntimeException("Post not found"));
 
         return post.getLikedByUsers().contains(user);
+    }
+
+    public void likeComment(Long commentId, User user) {
+        Comment comment = commentRepository.findById(commentId)
+                .orElseThrow(() -> new RuntimeException("Comment not found"));
+
+        if (!comment.getLikedByUsers().contains(user)) {
+            comment.getLikedByUsers().add(user);
+            user.getLikedComments().add(comment);
+            commentRepository.save(comment);
+            userRepository.save(user);
+
+            notificationService.createNotification(comment.getAuthor(), user, NotificationType.COMMENT_UPVOTE,
+                    comment.getPost(), comment);
+        }
+    }
+
+    public void unlikeComment(Long commentId, User user) {
+        Comment comment = commentRepository.findById(commentId)
+                .orElseThrow(() -> new RuntimeException("Comment not found"));
+
+        if (comment.getLikedByUsers().contains(user)) {
+            comment.getLikedByUsers().remove(user);
+            user.getLikedComments().remove(comment);
+            commentRepository.save(comment);
+            userRepository.save(user);
+        }
+    }
+
+    public boolean isCommentLikedByUser(Long commentId, User user) {
+        Comment comment = commentRepository.findById(commentId)
+                .orElseThrow(() -> new RuntimeException("Comment not found"));
+
+        return comment.getLikedByUsers().contains(user);
     }
 }

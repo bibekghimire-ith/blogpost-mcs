@@ -1,6 +1,7 @@
 package com.newsportal.service;
 
 import com.newsportal.dto.CreateUserRequest;
+import com.newsportal.dto.UpdateProfileRequest;
 import com.newsportal.dto.UserDTO;
 import com.newsportal.entity.User;
 import com.newsportal.entity.UserRole;
@@ -82,6 +83,20 @@ public class UserService {
         User user = userRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("User not found"));
         userRepository.delete(user);
+    }
+
+    public UserDTO updateProfile(User user, UpdateProfileRequest request) {
+        if (request.getFirstName() != null)
+            user.setFirstName(request.getFirstName());
+        if (request.getLastName() != null)
+            user.setLastName(request.getLastName());
+        if (request.getBio() != null)
+            user.setBio(request.getBio());
+        if (request.getProfileImage() != null)
+            user.setProfileImage(request.getProfileImage());
+
+        User savedUser = userRepository.save(user);
+        return convertToDTO(savedUser);
     }
 
     private UserDTO convertToDTO(User user) {

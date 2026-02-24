@@ -7,6 +7,7 @@ import com.newsportal.service.EmailService;
 import com.newsportal.service.LikeService;
 import com.newsportal.service.PostService;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Page;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -14,6 +15,9 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.*;
 
+import java.io.File;
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 
 @RestController
@@ -22,6 +26,9 @@ public class PostController {
 
     @Autowired
     private PostService postService;
+
+    @Value("${app.upload.dir:uploads}")
+    private String uploadDir;
 
     @Autowired
     private LikeService likeService;
@@ -32,7 +39,11 @@ public class PostController {
     @PostMapping
     public ResponseEntity<PostDTO> createPost(@RequestBody CreatePostRequest request) {
         try {
-            User author = (User) SecurityContextHolder.getContext().getAuthentication().getPrincipal();
+            Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+            if (auth == null || !(auth.getPrincipal() instanceof User)) {
+                return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+            }
+            User author = (User) auth.getPrincipal();
             PostDTO post = postService.createPost(request, author);
             return ResponseEntity.status(HttpStatus.CREATED).body(post);
         } catch (Exception e) {
@@ -140,5 +151,16 @@ public class PostController {
         } catch (Exception e) {
             return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(e.getMessage());
         }
+    }
+
+    @GetMapping("/debug/uploads")
+    public ResponseEntity<List<String>> listUploads() {
+        File dir = new File(uploadDir);
+        if (dir.exists() && dir.isDirectory()) {
+            String[] files = dir.list();
+            return ResponseEntity.ok(files != null ? Arrays.asList(files) : Collections.emptyList());
+        }
+        return ResponseEntity.ok(Collections
+                .singletonList("Directory not found: " + uploadDir + " (Absolute: " + dir.getAbsolutePath() + ")"));
     }
 }

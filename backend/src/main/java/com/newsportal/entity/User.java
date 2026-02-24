@@ -43,9 +43,11 @@ public class User implements UserDetails {
     @Column(nullable = false)
     private UserType userType;
 
+    @Builder.Default
     @Column(nullable = false)
     private Boolean isActive = true;
 
+    @Builder.Default
     @Column(nullable = false)
     private Boolean emailVerified = false;
 
@@ -55,15 +57,31 @@ public class User implements UserDetails {
     @Column(name = "updated_at")
     private LocalDateTime updatedAt;
 
+    @Builder.Default
     @OneToMany(mappedBy = "author", cascade = CascadeType.ALL, orphanRemoval = true)
+    @ToString.Exclude
+    @EqualsAndHashCode.Exclude
     private List<Post> posts = new ArrayList<>();
 
+    @Builder.Default
     @OneToMany(mappedBy = "author", cascade = CascadeType.ALL, orphanRemoval = true)
+    @ToString.Exclude
+    @EqualsAndHashCode.Exclude
     private List<Comment> comments = new ArrayList<>();
 
+    @Builder.Default
     @ManyToMany
     @JoinTable(name = "user_liked_posts", joinColumns = @JoinColumn(name = "user_id"), inverseJoinColumns = @JoinColumn(name = "post_id"))
+    @ToString.Exclude
+    @EqualsAndHashCode.Exclude
     private Set<Post> likedPosts = new HashSet<>();
+
+    @Builder.Default
+    @ManyToMany
+    @JoinTable(name = "user_liked_comments", joinColumns = @JoinColumn(name = "user_id"), inverseJoinColumns = @JoinColumn(name = "comment_id"))
+    @ToString.Exclude
+    @EqualsAndHashCode.Exclude
+    private Set<Comment> likedComments = new HashSet<>();
 
     @PrePersist
     protected void onCreate() {

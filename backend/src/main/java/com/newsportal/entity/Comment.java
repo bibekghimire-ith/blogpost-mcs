@@ -5,7 +5,9 @@ import lombok.*;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 @Entity
 @Table(name = "comments")
@@ -23,6 +25,7 @@ public class Comment {
     private String content;
 
     @Column(nullable = false)
+    @Builder.Default
     private Boolean isApproved = true;
 
     @Column(name = "created_at", nullable = false, updatable = false)
@@ -44,7 +47,20 @@ public class Comment {
     private Comment parentComment;
 
     @OneToMany(mappedBy = "parentComment", cascade = CascadeType.ALL, orphanRemoval = true)
+    @Builder.Default
+    @ToString.Exclude
+    @EqualsAndHashCode.Exclude
     private List<Comment> replies = new ArrayList<>();
+
+    @ManyToMany(mappedBy = "likedComments")
+    @Builder.Default
+    @ToString.Exclude
+    @EqualsAndHashCode.Exclude
+    private Set<User> likedByUsers = new HashSet<>();
+
+    public long getLikeCount() {
+        return likedByUsers.size();
+    }
 
     @PrePersist
     protected void onCreate() {

@@ -3,6 +3,7 @@ import { Spinner } from 'react-bootstrap';
 import { Link } from 'react-router-dom';
 import { postsAPI, categoriesAPI } from '../services/api';
 import { formatDistanceToNow } from 'date-fns';
+import CategoryNav from '../components/CategoryNav';
 
 const PostsList = () => {
   const [posts, setPosts] = useState([]);
@@ -47,31 +48,15 @@ const PostsList = () => {
 
   return (
     <div className="content-wrapper">
-      <div style={{ marginBottom: '15px', color: 'var(--text-muted)', fontSize: '0.9rem' }}>
-        Filter:
-        <select
-          value={selectedCategory}
-          onChange={handleCategoryChange}
-          style={{
-            marginLeft: '10px',
-            backgroundColor: 'var(--bg-dark)',
-            color: 'var(--text-main)',
-            border: '1px solid var(--border-color)',
-            fontSize: '0.8rem',
-            padding: '2px 5px'
-          }}
-        >
-          <option value="">All Categories</option>
-          {categories.map((c) => (
-            <option key={c.id} value={c.id}>{c.name}</option>
-          ))}
-        </select>
-      </div>
+      <CategoryNav />
 
       <div className="hn-list">
         {posts.map((post, index) => (
           <div key={post.id} className="hn-item">
             <div className="hn-item-number">{page * 30 + index + 1}.</div>
+            {post.featuredImage && (
+              <img src={post.featuredImage} alt="" className="hn-item-thumbnail" />
+            )}
             <div className="hn-item-content">
               <div className="hn-title-row">
                 <span className="upvote">▲</span>
@@ -79,8 +64,8 @@ const PostsList = () => {
                   {post.title}
                 </Link>
                 {post.category && (
-                  <Link to={`/category/${post.category.slug}`} className="hn-domain">
-                    ({post.category.name})
+                  <Link to={`/category/${post.category.slug}`} className="category-badge">
+                    {post.category.name}
                   </Link>
                 )}
               </div>
