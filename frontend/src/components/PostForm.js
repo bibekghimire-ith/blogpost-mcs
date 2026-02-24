@@ -1,9 +1,9 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Form, Button, Card, Spinner, Badge } from 'react-bootstrap';
 import { FiSave, FiX, FiImage, FiEdit2, FiEye } from 'react-icons/fi';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
-import { categoriesAPI } from '../services/api';
+import { categoriesAPI, postsAPI } from '../services/api';
 
 const PostForm = ({ initialData, onSubmit, onCancel, isSubmitting }) => {
     const [formData, setFormData] = useState({
@@ -21,6 +21,8 @@ const PostForm = ({ initialData, onSubmit, onCancel, isSubmitting }) => {
 
     const [categories, setCategories] = useState([]);
     const [loading, setLoading] = useState(true);
+    const [uploadingImage, setUploadingImage] = useState(false);
+    const fileInputRef = useRef(null);
 
     useEffect(() => {
         const fetchCategories = async () => {
@@ -35,6 +37,27 @@ const PostForm = ({ initialData, onSubmit, onCancel, isSubmitting }) => {
         };
         fetchCategories();
     }, []);
+
+    const handleImageUpload = async (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+
+        setUploadingImage(true);
+        const imgData = new FormData();
+        imgData.append('file', file);
+
+        try {
+            const res = await postsAPI.uploadPostImage(imgData);
+            const url = typeof res.data === 'string' ? res.data : res.data.url;
+            setFormData(prev => ({ ...prev, featuredImage: url }));
+        } catch (error) {
+            console.error('Error uploading post image:', error);
+            alert('Failed to upload image. Please try again.');
+        } finally {
+            setUploadingImage(false);
+            e.target.value = null;
+        }
+    };
 
     const handleChange = (e) => {
         const { name, value } = e.target;
@@ -126,17 +149,37 @@ const PostForm = ({ initialData, onSubmit, onCancel, isSubmitting }) => {
                     </h4>
 
                     <Form.Group className="mb-4">
-                        <Form.Label className="d-flex align-items-center gap-2"><FiImage /> Featured Image URL</Form.Label>
-                        <Form.Control
-                            type="url"
-                            name="featuredImage"
-                            value={formData.featuredImage}
-                            onChange={handleChange}
-                            placeholder="https://example.com/image.jpg"
-                        />
+                        <Form.Label className="d-flex align-items-center gap-2"><FiImage /> Featured Image</Form.Label>
+                        <div className="d-flex gap-2 mb-2">
+                            <Form.Control
+                                type="url"
+                                name="featuredImage"
+                                value={formData.featuredImage}
+                                onChange={handleChange}
+                                placeholder="https://example.com/image.jpg"
+                                className="flex-grow-1"
+                            />
+                            <input
+                                type="file"
+                                ref={fileInputRef}
+                                onChange={handleImageUpload}
+                                accept="image/jpeg, image/png, image/webp"
+                                style={{ display: 'none' }}
+                            />
+                            <Button
+                                variant="outline-primary"
+                                onClick={() => fileInputRef.current.click()}
+                                disabled={uploadingImage}
+                                className="d-flex align-items-center gap-2"
+                            >
+                                {uploadingImage ? <Spinner animation="border" size="sm" /> : 'Upload File'}
+                            </Button>
+                        </div>
+                        <Form.Text className="text-muted">Provide an image URL or upload a file directly from your device.</Form.Text>
+
                         {formData.featuredImage && (
-                            <div className="mt-3 rounded overflow-hidden shadow-sm" style={{ height: '200px', width: '300px' }}>
-                                <img src={formData.featuredImage} alt="Preview" className="w-100 h-100 object-fit-cover" />
+                            <div className="mt-3 rounded overflow-hidden shadow-sm" style={{ height: '200px', width: '100%', maxWidth: '400px' }}>
+                                <img src={formData.featuredImage} alt="Featured Preview" className="w-100 h-100 object-fit-cover" />
                             </div>
                         )}
                     </Form.Group>

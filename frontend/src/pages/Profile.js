@@ -1,8 +1,8 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { usersAPI } from '../services/api';
-import { Form, Button, Spinner, Alert } from 'react-bootstrap';
-import { FiUser, FiSave } from 'react-icons/fi';
+import { Spinner, Alert } from 'react-bootstrap';
+import { FiUser, FiSave, FiCamera } from 'react-icons/fi';
 
 const Profile = () => {
     const { user, setUser } = useAuth();
@@ -15,6 +15,10 @@ const Profile = () => {
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
     const [message, setMessage] = useState({ type: '', text: '' });
+
+    // Avatar upload state
+    const [uploadingAvatar, setUploadingAvatar] = useState(false);
+    const fileInputRef = useRef(null);
 
     useEffect(() => {
         const fetchProfile = async () => {
@@ -47,7 +51,6 @@ const Profile = () => {
         try {
             const res = await usersAPI.updateProfile(formData);
             setMessage({ type: 'success', text: 'Profile updated successfully!' });
-            // Update local auth context if needed
             if (setUser) {
                 setUser({ ...user, ...res.data });
             }
@@ -59,88 +62,204 @@ const Profile = () => {
         }
     };
 
+    const handleAvatarClick = () => {
+        fileInputRef.current.click();
+    };
+
+    const handleAvatarChange = async (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+
+        setUploadingAvatar(true);
+        const avatarData = new FormData();
+        avatarData.append('file', file);
+
+        try {
+            const res = await usersAPI.uploadAvatar(avatarData);
+            const newUrl = typeof res.data === 'string' ? res.data : (res.data.url || res.data.profileImage);
+
+            setFormData(prev => ({ ...prev, profileImage: newUrl }));
+
+            if (setUser) {
+                setUser({ ...user, profileImage: newUrl });
+            }
+            setMessage({ type: 'success', text: 'Avatar uploaded successfully!' });
+        } catch (error) {
+            console.error('Error uploading avatar:', error);
+            setMessage({ type: 'danger', text: 'Failed to upload avatar.' });
+        } finally {
+            setUploadingAvatar(false);
+            e.target.value = null;
+        }
+    };
+
     if (loading) {
-        return <div className="text-center mt-5"><Spinner animation="border" variant="warning" /></div>;
+        return (
+            <div className="content-wrapper d-flex justify-content-center align-items-center" style={{ minHeight: '60vh' }}>
+                <Spinner animation="border" variant="primary" />
+            </div>
+        );
     }
 
     return (
         <div className="content-wrapper">
-            <div className="hn-navbar" style={{ padding: '20px', backgroundColor: 'var(--card-bg)', border: '1px solid var(--border-color)', borderRadius: '2px' }}>
-                <h3 className="hn-brand" style={{ display: 'flex', alignItems: 'center' }}>
-                    <FiUser style={{ marginRight: '10px' }} />
-                    Edit Profile: {user?.username}
-                </h3>
+            <div className="bf-section-header">
+                <h1 className="bf-section-title">
+                    <FiUser className="bf-section-title-icon" />
+                    Edit Profile
+                </h1>
+            </div>
 
-                {message.text && (
-                    <Alert variant={message.type} className="mt-3" style={{ fontSize: '0.9rem', borderRadius: '2px' }}>
-                        {message.text}
-                    </Alert>
-                )}
+            {message.text && (
+                <Alert variant={message.type} className="mb-4" style={{ borderRadius: 'var(--radius-md)' }}>
+                    {message.text}
+                </Alert>
+            )}
 
-                <Form onSubmit={handleSubmit} className="mt-4">
-                    <Form.Group className="mb-3">
-                        <Form.Label style={{ fontSize: '0.8rem', fontWeight: 'bold' }}>First Name</Form.Label>
-                        <Form.Control
-                            type="text"
-                            name="firstName"
-                            value={formData.firstName}
-                            onChange={handleChange}
-                            className="hn-form-control"
-                            placeholder="First name"
-                        />
-                    </Form.Group>
+            <div className="row g-4">
+                {/* Avatar Section */}
+                <div className="col-lg-4">
+                    <div className="bf-card text-center h-100 d-flex flex-column align-items-center justify-content-center">
+                        <div className="mb-4 position-relative d-inline-block">
+                            <div
+                                style={{
+                                    width: '180px',
+                                    height: '180px',
+                                    borderRadius: '50%',
+                                    backgroundColor: 'var(--bg-surface-hover)',
+                                    backgroundImage: formData.profileImage ? `url(${formData.profileImage})` : 'none',
+                                    backgroundSize: 'cover',
+                                    backgroundPosition: 'center',
+                                    border: '4px solid var(--border-color)',
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'center',
+                                    fontSize: formData.profileImage ? '0' : '4rem',
+                                    color: 'var(--text-muted)',
+                                    boxShadow: 'var(--shadow-md)'
+                                }}
+                            >
+                                {!formData.profileImage && user?.username?.charAt(0).toUpperCase()}
+                            </div>
 
-                    <Form.Group className="mb-3">
-                        <Form.Label style={{ fontSize: '0.8rem', fontWeight: 'bold' }}>Last Name</Form.Label>
-                        <Form.Control
-                            type="text"
-                            name="lastName"
-                            value={formData.lastName}
-                            onChange={handleChange}
-                            className="hn-form-control"
-                            placeholder="Last name"
-                        />
-                    </Form.Group>
+                            <button
+                                type="button"
+                                onClick={handleAvatarClick}
+                                disabled={uploadingAvatar}
+                                className="btn btn-primary rounded-circle shadow position-absolute"
+                                style={{
+                                    bottom: '10px',
+                                    right: '10px',
+                                    width: '45px',
+                                    height: '45px',
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'center',
+                                    padding: 0,
+                                    border: '3px solid var(--bg-surface)',
+                                    zIndex: 2
+                                }}
+                            >
+                                {uploadingAvatar ? <Spinner animation="border" size="sm" /> : <FiCamera size={18} />}
+                            </button>
+                            <input
+                                type="file"
+                                ref={fileInputRef}
+                                onChange={handleAvatarChange}
+                                style={{ display: 'none' }}
+                                accept="image/jpeg, image/png, image/webp"
+                            />
+                        </div>
+                        <h4 className="mb-1 fw-bold" style={{ color: 'var(--text-primary)' }}>{user?.username}</h4>
+                        <span className="badge bg-primary px-3 py-2 mt-2 rounded-pill" style={{ letterSpacing: '0.5px' }}>
+                            {user?.role === 'ROLE_SUPERUSER' ? 'Admin' : 'User'}
+                        </span>
+                    </div>
+                </div>
 
-                    <Form.Group className="mb-3">
-                        <Form.Label style={{ fontSize: '0.8rem', fontWeight: 'bold' }}>Profile Image URL</Form.Label>
-                        <Form.Control
-                            type="text"
-                            name="profileImage"
-                            value={formData.profileImage}
-                            onChange={handleChange}
-                            className="hn-form-control"
-                            placeholder="https://..."
-                        />
-                    </Form.Group>
+                {/* Form Section */}
+                <div className="col-lg-8">
+                    <div className="bf-card">
+                        <form onSubmit={handleSubmit}>
+                            <h5 className="mb-4 fw-bold pb-3" style={{ color: 'var(--text-primary)', borderBottom: '1px solid var(--border-color)' }}>Personal Information</h5>
 
-                    <Form.Group className="mb-4">
-                        <Form.Label style={{ fontSize: '0.8rem', fontWeight: 'bold' }}>Bio</Form.Label>
-                        <Form.Control
-                            as="textarea"
-                            rows={4}
-                            name="bio"
-                            value={formData.bio}
-                            onChange={handleChange}
-                            className="hn-form-control"
-                            placeholder="Tell us about yourself..."
-                        />
-                    </Form.Group>
+                            <div className="row g-4 mb-4">
+                                <div className="col-md-6">
+                                    <label className="form-label fw-semibold" style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>First Name</label>
+                                    <input
+                                        type="text"
+                                        name="firstName"
+                                        value={formData.firstName}
+                                        onChange={handleChange}
+                                        className="form-control form-control-lg"
+                                        placeholder="Enter first name"
+                                        style={{ backgroundColor: 'var(--bg-input)', color: 'var(--text-primary)', borderColor: 'var(--border-color)', borderRadius: 'var(--radius-sm)', fontSize: '0.95rem' }}
+                                    />
+                                </div>
+                                <div className="col-md-6">
+                                    <label className="form-label fw-semibold" style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>Last Name</label>
+                                    <input
+                                        type="text"
+                                        name="lastName"
+                                        value={formData.lastName}
+                                        onChange={handleChange}
+                                        className="form-control form-control-lg"
+                                        placeholder="Enter last name"
+                                        style={{ backgroundColor: 'var(--bg-input)', color: 'var(--text-primary)', borderColor: 'var(--border-color)', borderRadius: 'var(--radius-sm)', fontSize: '0.95rem' }}
+                                    />
+                                </div>
+                            </div>
 
-                    <Button
-                        type="submit"
-                        className="hn-btn"
-                        disabled={saving}
-                        style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}
-                    >
-                        {saving ? (
-                            <Spinner animation="border" size="sm" style={{ marginRight: '10px' }} />
-                        ) : (
-                            <FiSave style={{ marginRight: '10px' }} />
-                        )}
-                        Save Changes
-                    </Button>
-                </Form>
+                            <div className="mb-4">
+                                <label className="form-label fw-semibold" style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>Profile Image URL</label>
+                                <input
+                                    type="text"
+                                    name="profileImage"
+                                    value={formData.profileImage}
+                                    onChange={handleChange}
+                                    className="form-control form-control-lg"
+                                    placeholder="https://example.com/avatar.jpg"
+                                    style={{ backgroundColor: 'var(--bg-input)', color: 'var(--text-primary)', borderColor: 'var(--border-color)', borderRadius: 'var(--radius-sm)', fontSize: '0.95rem' }}
+                                />
+                                <div className="form-text mt-2" style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>You can upload an image using the camera icon or provide a direct URL here.</div>
+                            </div>
+
+                            <div className="mb-4">
+                                <label className="form-label fw-semibold" style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>Bio</label>
+                                <textarea
+                                    name="bio"
+                                    value={formData.bio}
+                                    onChange={handleChange}
+                                    className="form-control"
+                                    rows="5"
+                                    placeholder="Tell the community about yourself..."
+                                    style={{ backgroundColor: 'var(--bg-input)', color: 'var(--text-primary)', borderColor: 'var(--border-color)', borderRadius: 'var(--radius-sm)', fontSize: '0.95rem', resize: 'none' }}
+                                ></textarea>
+                            </div>
+
+                            <div className="d-flex justify-content-end mt-5 pt-3" style={{ borderTop: '1px solid var(--border-color)' }}>
+                                <button
+                                    type="submit"
+                                    className="btn btn-primary px-5 py-2 d-flex align-items-center fw-bold"
+                                    disabled={saving}
+                                    style={{ borderRadius: 'var(--radius-full)', transition: 'all 0.2s', fontSize: '0.95rem' }}
+                                >
+                                    {saving ? (
+                                        <>
+                                            <Spinner animation="border" size="sm" className="me-2" />
+                                            Saving...
+                                        </>
+                                    ) : (
+                                        <>
+                                            <FiSave className="me-2" size={18} />
+                                            Save Changes
+                                        </>
+                                    )}
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
             </div>
         </div>
     );

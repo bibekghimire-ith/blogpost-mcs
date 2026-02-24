@@ -69,7 +69,9 @@ public class PostService {
         Post post = postRepository.findById(postId)
                 .orElseThrow(() -> new RuntimeException("Post not found"));
 
-        if (!post.getAuthor().getId().equals(author.getId()) && !author.getRole().name().equals("ADMIN")) {
+        if (!post.getAuthor().getId().equals(author.getId()) &&
+                !author.getRole().name().equals("ADMIN") &&
+                !author.getRole().name().equals("SUPERUSER")) {
             throw new RuntimeException("You do not have permission to update this post");
         }
 
@@ -97,6 +99,12 @@ public class PostService {
     public Page<PostDTO> getAllPublishedPosts(int page, int size) {
         Pageable pageable = PageRequest.of(page, size, Sort.by("publishedAt").descending());
         return postRepository.findByStatus(PostStatus.PUBLISHED, pageable)
+                .map(this::convertToDTO);
+    }
+
+    public Page<PostDTO> getAllPostsAdmin(int page, int size) {
+        Pageable pageable = PageRequest.of(page, size, Sort.by("createdAt").descending());
+        return postRepository.findAll(pageable)
                 .map(this::convertToDTO);
     }
 
@@ -132,11 +140,25 @@ public class PostService {
         Post post = postRepository.findById(postId)
                 .orElseThrow(() -> new RuntimeException("Post not found"));
 
-        if (!post.getAuthor().getId().equals(author.getId()) && !author.getRole().name().equals("ADMIN")) {
+        if (!post.getAuthor().getId().equals(author.getId()) &&
+                !author.getRole().name().equals("ADMIN") &&
+                !author.getRole().name().equals("SUPERUSER")) {
             throw new RuntimeException("You do not have permission to delete this post");
         }
 
         postRepository.delete(post);
+    }
+
+    public void archivePost(Long postId, User author) {
+        Post post = postRepository.findById(postId)
+                .orElseThrow(() -> new RuntimeException("Post not found"));
+
+        if (!author.getRole().name().equals("ADMIN") && !author.getRole().name().equals("SUPERUSER")) {
+            throw new RuntimeException("Only admins can archive posts");
+        }
+
+        post.setStatus(PostStatus.ARCHIVED);
+        postRepository.save(post);
     }
 
     private PostDTO convertToDTO(Post post) {

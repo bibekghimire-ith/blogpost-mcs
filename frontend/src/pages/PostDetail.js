@@ -6,7 +6,7 @@ import remarkGfm from 'remark-gfm';
 import { postsAPI, commentsAPI } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { formatDistanceToNow } from 'date-fns';
-import { FiMessageSquare, FiArrowUp } from 'react-icons/fi';
+import { FiHeart, FiMessageCircle, FiEye, FiClock, FiEdit, FiArrowLeft, FiCornerDownRight, FiX } from 'react-icons/fi';
 
 const PostDetail = () => {
   const { slug } = useParams();
@@ -64,7 +64,7 @@ const PostDetail = () => {
         content: commentText,
         parentCommentId: null,
       });
-      setComments([...comments, response.data]);
+      setComments([response.data, ...comments]);
       setCommentText('');
     } catch (error) {
       console.error('Error adding comment:', error);
@@ -72,102 +72,166 @@ const PostDetail = () => {
   };
 
   if (loading) {
-    return <div className="text-center mt-5"><Spinner animation="border" variant="warning" /></div>;
+    return (
+      <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '400px' }}>
+        <Spinner animation="border" />
+      </div>
+    );
   }
 
   if (!post) {
-    return <div className="content-wrapper"><div className="text-danger">Post not found</div></div>;
+    return (
+      <div style={{ textAlign: 'center', padding: 'var(--space-2xl)' }}>
+        <h2 style={{ color: 'var(--text-muted)' }}>Post not found</h2>
+        <Link to="/" className="bf-btn bf-btn-primary" style={{ marginTop: 'var(--space-md)', display: 'inline-flex', textDecoration: 'none', color: 'white' }}>
+          Go Home
+        </Link>
+      </div>
+    );
   }
 
   return (
-    <div className="content-wrapper">
-      <div className="post-header">
-        <div className="hn-title-row" style={{ fontSize: '1.2rem', marginBottom: '4px' }}>
-          <span
-            className={`upvote ${isLiked ? 'active' : ''}`}
-            onClick={handlePostLike}
-            style={{ cursor: 'pointer', color: isLiked ? 'var(--hn-orange)' : 'inherit' }}
-          >
-            ▲
-          </span>
-          <span className="hn-title" style={{ fontWeight: 'bold' }}>{post.title}</span>
-          {post.category && (
-            <span className="hn-domain">({post.category.name})</span>
-          )}
-        </div>
-        <div className="hn-meta" style={{ fontSize: '0.8rem', paddingLeft: '15px' }}>
-          <span>{likeCount} points</span> by{' '}
-          <Link to={`/user/${post.author?.username}`}>{post.author?.username || 'unknown'}</Link>{' '}
-          <span>
-            {post.publishedAt ? formatDistanceToNow(new Date(post.publishedAt), { addSuffix: true }) : 'recently'}
-          </span>
-          {user && (user.role === 'ADMIN' || user.role === 'SUPERUSER' || user.id === post.author?.id) && (
-            <> | <span style={{ cursor: 'pointer', textDecoration: 'underline' }} onClick={() => navigate(`/admin/posts/edit/${post.slug}`)}>edit</span></>
-          )}
-        </div>
-      </div>
+    <div className="bf-fade-in" style={{ maxWidth: '800px', margin: '0 auto' }}>
+      {/* Back link */}
+      <Link to="/posts" style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', color: 'var(--text-muted)', fontSize: '0.85rem', marginBottom: 'var(--space-lg)' }}>
+        <FiArrowLeft size={14} /> Back to articles
+      </Link>
 
+      {/* Post Header */}
+      <header className="post-header" style={{ marginBottom: 'var(--space-xl)' }}>
+        {post.category && (
+          <Link to={`/category/${post.category.slug}`} className="bf-article-card-category" style={{ marginBottom: 'var(--space-md)', display: 'inline-flex' }}>
+            {post.category.name}
+          </Link>
+        )}
+        <h1 style={{ marginTop: 'var(--space-sm)' }}>{post.title}</h1>
+
+        <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-lg)', marginTop: 'var(--space-md)', flexWrap: 'wrap' }}>
+          {/* Author */}
+          <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-sm)' }}>
+            <span className="bf-user-avatar" style={{ width: '36px', height: '36px', fontSize: '0.85rem' }}>
+              {post.author?.username?.charAt(0).toUpperCase() || '?'}
+            </span>
+            <div>
+              <div style={{ fontWeight: 600, fontSize: '0.9rem', color: 'var(--text-primary)' }}>
+                {post.author?.username || 'Unknown'}
+              </div>
+              <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '4px' }}>
+                <FiClock size={12} />
+                {post.publishedAt
+                  ? formatDistanceToNow(new Date(post.publishedAt), { addSuffix: true })
+                  : 'recently'}
+              </div>
+            </div>
+          </div>
+
+          {/* Stats */}
+          <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-md)', marginLeft: 'auto', fontSize: '0.85rem', color: 'var(--text-muted)' }}>
+            <span style={{ display: 'flex', alignItems: 'center', gap: '4px' }}><FiEye size={14} /> {post.viewCount}</span>
+            <button
+              onClick={handlePostLike}
+              className={`bf-comment-action ${isLiked ? 'liked' : ''}`}
+              style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: '0.85rem' }}
+            >
+              <FiHeart size={14} style={{ fill: isLiked ? 'var(--primary)' : 'none' }} /> {likeCount}
+            </button>
+            <span style={{ display: 'flex', alignItems: 'center', gap: '4px' }}><FiMessageCircle size={14} /> {comments.length}</span>
+            {user && (user.role === 'ADMIN' || user.role === 'SUPERUSER' || user.id === post.author?.id) && (
+              <button
+                onClick={() => navigate(`/admin/posts/edit/${post.slug}`)}
+                className="bf-btn bf-btn-ghost bf-btn-sm"
+                style={{ display: 'flex', alignItems: 'center', gap: '4px' }}
+              >
+                <FiEdit size={14} /> Edit
+              </button>
+            )}
+          </div>
+        </div>
+      </header>
+
+      {/* Featured Image */}
       {post.featuredImage && (
-        <div style={{ marginTop: '15px', width: '100%', overflow: 'hidden' }}>
+        <div style={{ marginBottom: 'var(--space-xl)', borderRadius: 'var(--radius-lg)', overflow: 'hidden', border: '1px solid var(--border-color)' }}>
           <img
             src={post.featuredImage}
             alt={post.title}
-            style={{
-              width: '100%',
-              maxHeight: '500px',
-              objectFit: 'cover',
-              borderRadius: '2px',
-              border: '1px solid var(--border-color)'
-            }}
+            style={{ width: '100%', maxHeight: '500px', objectFit: 'cover' }}
           />
         </div>
       )}
 
-      <div className="post-content" style={{ marginTop: '20px', paddingLeft: '15px' }}>
+      {/* Post Content */}
+      <article className="post-content">
         <ReactMarkdown remarkPlugins={[remarkGfm]}>{post.content}</ReactMarkdown>
-      </div>
+      </article>
 
-      <div style={{ marginTop: '30px', paddingLeft: '15px' }}>
+      {/* Divider */}
+      <hr style={{ border: 'none', borderTop: '1px solid var(--border-color)', margin: 'var(--space-2xl) 0' }} />
+
+      {/* Comments Section */}
+      <section>
+        <h2 style={{ fontSize: '1.25rem', fontWeight: 700, marginBottom: 'var(--space-lg)', display: 'flex', alignItems: 'center', gap: 'var(--space-sm)' }}>
+          <FiMessageCircle /> Discussion ({comments.length})
+        </h2>
+
+        {/* Add comment form */}
         {user ? (
-          <Form onSubmit={handleAddComment} style={{ maxWidth: '600px' }}>
-            <textarea
-              className="hn-form-control"
-              rows={4}
-              value={commentText}
-              onChange={(e) => setCommentText(e.target.value)}
-              placeholder="Add your thoughts..."
-            />
-            <button className="hn-btn" type="submit" disabled={!commentText.trim()}>
-              add comment
-            </button>
+          <Form onSubmit={handleAddComment} style={{ marginBottom: 'var(--space-xl)' }}>
+            <div className="bf-card" style={{ padding: 'var(--space-md)' }}>
+              <div style={{ display: 'flex', alignItems: 'flex-start', gap: 'var(--space-md)' }}>
+                <span className="bf-user-avatar" style={{ width: '36px', height: '36px', fontSize: '0.85rem', flexShrink: 0 }}>
+                  {user.username?.charAt(0).toUpperCase()}
+                </span>
+                <div style={{ flex: 1 }}>
+                  <textarea
+                    className="bf-input"
+                    rows={3}
+                    value={commentText}
+                    onChange={(e) => setCommentText(e.target.value)}
+                    placeholder="Share your thoughts..."
+                    style={{ marginBottom: 'var(--space-sm)' }}
+                  />
+                  <button
+                    className="bf-btn bf-btn-primary bf-btn-sm"
+                    type="submit"
+                    disabled={!commentText.trim()}
+                  >
+                    Comment
+                  </button>
+                </div>
+              </div>
+            </div>
           </Form>
         ) : (
-          <div className="text-muted" style={{ fontSize: '0.9rem' }}>
-            <Link to="/login" style={{ textDecoration: 'underline' }}>Login</Link> to join the discussion.
+          <div className="bf-card" style={{ textAlign: 'center', padding: 'var(--space-xl)', marginBottom: 'var(--space-xl)' }}>
+            <p style={{ color: 'var(--text-muted)', marginBottom: 'var(--space-md)' }}>Join the discussion</p>
+            <Link to="/login" className="bf-btn bf-btn-primary" style={{ textDecoration: 'none', color: 'white' }}>
+              Sign in to comment
+            </Link>
           </div>
         )}
-      </div>
 
-      <div style={{ marginTop: '40px' }}>
-        {comments.map((comment) => (
-          <CommentItem
-            key={comment.id}
-            comment={comment}
-            user={user}
-            postId={post.id}
-            onCommentAdded={(newComment) => {
-              // This is a simple way to update, ideally you'd find the parent and add to its replies
-              // For now, simpler to just refetch or manually update state
-              window.location.reload();
-            }}
-          />
-        ))}
-      </div>
+        {/* Comments list */}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-md)' }}>
+          {comments.map((comment) => (
+            <CommentItem
+              key={comment.id}
+              comment={comment}
+              user={user}
+              postId={post.id}
+              onCommentAdded={() => {
+                // Refetch comments
+                commentsAPI.getPostComments(post.id).then(res => setComments(res.data.content));
+              }}
+            />
+          ))}
+        </div>
+      </section>
     </div>
   );
 };
 
-const CommentItem = ({ comment, user, postId, onCommentAdded }) => {
+const CommentItem = ({ comment, user, postId, onCommentAdded, depth = 0 }) => {
   const [showReply, setShowReply] = useState(false);
   const [replyText, setReplyText] = useState('');
   const [isLiked, setIsLiked] = useState(comment.isLikedByUser);
@@ -206,62 +270,57 @@ const CommentItem = ({ comment, user, postId, onCommentAdded }) => {
   };
 
   return (
-    <div className="hn-comment" style={{ marginBottom: '15px' }}>
-      <div className="hn-comment-meta">
-        <span
-          className={`upvote ${isLiked ? 'active' : ''}`}
-          onClick={handleLike}
-          style={{ cursor: 'pointer', color: isLiked ? 'var(--hn-orange)' : 'inherit' }}
-        >
-          ▲
+    <div className="bf-comment" style={{ marginLeft: depth > 0 ? '0' : undefined }}>
+      <div className="bf-comment-meta">
+        <span className="bf-user-avatar" style={{ width: '28px', height: '28px', fontSize: '0.7rem' }}>
+          {comment.author?.username?.charAt(0).toUpperCase() || '?'}
         </span>
-        <Link to={`/user/${comment.author?.username}`}>{comment.author?.username || 'unknown'}</Link>{' '}
+        <span className="bf-comment-author">{comment.author?.username || 'unknown'}</span>
+        <span>·</span>
         <span>{comment.createdAt ? formatDistanceToNow(new Date(comment.createdAt), { addSuffix: true }) : 'recently'}</span>
-        {likeCount > 0 && <span> | {likeCount} points</span>}
-        {user && (
-          <>
-            {' | '}
-            <span
-              style={{ cursor: 'pointer', textDecoration: 'underline' }}
-              onClick={() => setShowReply(!showReply)}
-            >
-              reply
-            </span>
-          </>
-        )}
       </div>
-      <div style={{ paddingLeft: '15px', color: 'var(--text-main)', marginTop: '4px' }}>
+
+      <div className="bf-comment-body" style={{ marginLeft: '36px' }}>
         {comment.content}
       </div>
 
+      <div className="bf-comment-actions" style={{ marginLeft: '36px' }}>
+        <button className={`bf-comment-action ${isLiked ? 'liked' : ''}`} onClick={handleLike}>
+          <FiHeart size={14} style={{ fill: isLiked ? 'currentColor' : 'none' }} />
+          {likeCount > 0 && likeCount}
+        </button>
+        {user && (
+          <button className="bf-comment-action" onClick={() => setShowReply(!showReply)}>
+            <FiCornerDownRight size={14} /> Reply
+          </button>
+        )}
+      </div>
+
+      {/* Reply form */}
       {showReply && (
-        <div style={{ paddingLeft: '15px', marginTop: '10px' }}>
+        <div style={{ marginLeft: '36px', marginTop: 'var(--space-md)' }}>
           <Form onSubmit={handleReply}>
             <textarea
-              className="hn-form-control"
+              className="bf-input"
               rows={2}
               value={replyText}
               onChange={(e) => setReplyText(e.target.value)}
               placeholder="Write a reply..."
-              style={{ fontSize: '0.9rem' }}
+              style={{ fontSize: '0.9rem', marginBottom: 'var(--space-sm)' }}
             />
-            <div style={{ marginTop: '5px' }}>
-              <button className="hn-btn" type="submit" style={{ fontSize: '0.8rem' }}>reply</button>
-              <button
-                className="hn-btn"
-                type="button"
-                onClick={() => setShowReply(false)}
-                style={{ fontSize: '0.8rem', marginLeft: '5px', background: 'transparent', color: 'var(--text-muted)' }}
-              >
-                cancel
+            <div style={{ display: 'flex', gap: 'var(--space-sm)' }}>
+              <button className="bf-btn bf-btn-primary bf-btn-sm" type="submit">Reply</button>
+              <button className="bf-btn bf-btn-ghost bf-btn-sm" type="button" onClick={() => setShowReply(false)}>
+                <FiX size={14} /> Cancel
               </button>
             </div>
           </Form>
         </div>
       )}
 
+      {/* Nested replies */}
       {comment.replies && comment.replies.length > 0 && (
-        <div style={{ marginLeft: '25px', marginTop: '10px', borderLeft: '1px solid var(--border-color)' }}>
+        <div className="bf-comment-replies">
           {comment.replies.map(reply => (
             <CommentItem
               key={reply.id}
@@ -269,6 +328,7 @@ const CommentItem = ({ comment, user, postId, onCommentAdded }) => {
               user={user}
               postId={postId}
               onCommentAdded={onCommentAdded}
+              depth={depth + 1}
             />
           ))}
         </div>

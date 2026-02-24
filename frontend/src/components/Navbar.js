@@ -1,14 +1,18 @@
 import React, { useState, useEffect } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { useTheme } from '../context/ThemeContext';
 import { notificationsAPI } from '../services/api';
-import { FiBell } from 'react-icons/fi';
+import { FiBell, FiSearch, FiSun, FiMoon, FiMenu, FiX } from 'react-icons/fi';
 
 const NavBar = () => {
   const navigate = useNavigate();
+  const location = useLocation();
   const { user, logout } = useAuth();
+  const { theme, toggleTheme } = useTheme();
   const [searchKeyword, setSearchKeyword] = useState('');
   const [unreadCount, setUnreadCount] = useState(0);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   useEffect(() => {
     if (user) {
@@ -21,8 +25,7 @@ const NavBar = () => {
         }
       };
       fetchUnread();
-      // Optionally poll or use WebSockets here
-      const interval = setInterval(fetchUnread, 60000); // 1 minute
+      const interval = setInterval(fetchUnread, 60000);
       return () => clearInterval(interval);
     }
   }, [user]);
@@ -40,82 +43,111 @@ const NavBar = () => {
     }
   };
 
+  const isActive = (path) => location.pathname === path;
+
+  const getUserInitial = () => {
+    if (user?.username) return user.username.charAt(0).toUpperCase();
+    return '?';
+  };
+
   return (
-    <nav className="hn-navbar">
-      <div className="hn-navbar-nav">
-        <Link to="/" className="hn-brand">
-          <span className="hn-logo" title="ByteFeed">B</span>
+    <nav className="bf-navbar">
+      <div className="bf-navbar-left">
+        <Link to="/" className="bf-brand">
+          <span className="bf-logo">B</span>
           ByteFeed
         </Link>
-        <Link to="/posts">new</Link>
-        <span>|</span>
-        <Link to="/">top</Link>
-        <span>|</span>
-        <form onSubmit={handleSearch} style={{ display: 'inline', margin: 0, padding: 0 }}>
+
+        <div className="bf-nav-links">
+          <Link to="/" className={`bf-nav-link ${isActive('/') ? 'active' : ''}`}>Home</Link>
+          <Link to="/posts" className={`bf-nav-link ${isActive('/posts') ? 'active' : ''}`}>Latest</Link>
+          {user && (user.role === 'WRITER' || user.role === 'EDITOR' || user.role === 'ADMIN' || user.role === 'SUPERUSER') && (
+            <Link to="/admin/posts/create" className={`bf-nav-link ${isActive('/admin/posts/create') ? 'active' : ''}`}>Write</Link>
+          )}
+          {user && (user.role === 'ADMIN' || user.role === 'SUPERUSER') && (
+            <Link to="/admin" className={`bf-nav-link ${isActive('/admin') ? 'active' : ''}`}>Admin</Link>
+          )}
+        </div>
+      </div>
+
+      <div className="bf-navbar-right">
+        <form onSubmit={handleSearch} className="bf-search">
+          <FiSearch className="bf-search-icon" />
           <input
             type="text"
-            placeholder="search..."
+            placeholder="Search articles..."
             value={searchKeyword}
             onChange={(e) => setSearchKeyword(e.target.value)}
-            style={{
-              width: '120px',
-              padding: '2px 4px',
-              fontSize: '11px',
-              border: '1px solid var(--border-color)',
-              backgroundColor: 'var(--bg-dark)',
-              color: 'var(--text-main)',
-              borderRadius: '2px'
-            }}
           />
         </form>
 
-        {user && (user.role === 'WRITER' || user.role === 'EDITOR' || user.role === 'ADMIN' || user.role === 'SUPERUSER') && (
-          <>
-            <span>|</span>
-            <Link to="/admin/posts/create">submit</Link>
-          </>
-        )}
-        {user && (user.role === 'ADMIN' || user.role === 'SUPERUSER') && (
-          <>
-            <span>|</span>
-            <Link to="/admin">admin</Link>
-          </>
-        )}
-      </div>
+        <button className="bf-theme-toggle" onClick={toggleTheme} title={`Switch to ${theme === 'light' ? 'dark' : 'light'} mode`}>
+          {theme === 'light' ? <FiMoon size={18} /> : <FiSun size={18} />}
+        </button>
 
-      <div className="hn-auth-nav">
         {user ? (
           <>
-            <Link
-              to="/notifications"
-              className="notification-bell"
-              style={{ position: 'relative', marginRight: '15px', color: unreadCount > 0 ? 'var(--hn-orange)' : 'inherit' }}
-            >
-              <FiBell size={16} />
+            <Link to="/notifications" className="bf-notification-bell" title="Notifications">
+              <FiBell size={18} />
               {unreadCount > 0 && (
-                <span style={{
-                  position: 'absolute',
-                  top: '-8px',
-                  right: '-8px',
-                  backgroundColor: 'var(--hn-orange)',
-                  color: 'white',
-                  borderRadius: '50%',
-                  padding: '2px 5px',
-                  fontSize: '9px',
-                  fontWeight: 'bold'
-                }}>
-                  {unreadCount}
-                </span>
+                <span className="bf-notification-badge">{unreadCount}</span>
               )}
             </Link>
-            <Link to="/profile" title={user.role} style={{ fontWeight: 'bold' }}>{user.username}</Link>
-            <span> | </span>
-            <span style={{ cursor: 'pointer' }} onClick={handleLogout}>logout</span>
+
+            <div style={{ position: 'relative' }}>
+              <button
+                className="bf-user-btn"
+                onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+              >
+                <span className="bf-user-avatar">{getUserInitial()}</span>
+                {user.username}
+              </button>
+
+              {mobileMenuOpen && (
+                <div style={{
+                  position: 'absolute',
+                  top: '100%',
+                  right: 0,
+                  marginTop: '8px',
+                  background: 'var(--bg-surface)',
+                  border: '1px solid var(--border-color)',
+                  borderRadius: 'var(--radius-md)',
+                  boxShadow: 'var(--shadow-lg)',
+                  minWidth: '180px',
+                  zIndex: 1001,
+                  overflow: 'hidden'
+                }}>
+                  <Link
+                    to="/profile"
+                    onClick={() => setMobileMenuOpen(false)}
+                    style={{
+                      display: 'block',
+                      padding: '10px 16px',
+                      color: 'var(--text-primary)',
+                      fontSize: '0.9rem',
+                      borderBottom: '1px solid var(--border-color)'
+                    }}
+                  >
+                    Profile
+                  </Link>
+                  <span
+                    onClick={() => { handleLogout(); setMobileMenuOpen(false); }}
+                    style={{
+                      display: 'block',
+                      padding: '10px 16px',
+                      color: 'var(--danger)',
+                      fontSize: '0.9rem',
+                      cursor: 'pointer'
+                    }}
+                  >
+                    Logout
+                  </span>
+                </div>
+              )}
+            </div>
           </>
         ) : (
-          <>
-            <Link to="/login">login</Link>
-          </>
+          <Link to="/login" className="bf-btn-login">Sign In</Link>
         )}
       </div>
     </nav>

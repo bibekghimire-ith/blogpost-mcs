@@ -10,13 +10,16 @@ export const authAPI = {
 // Posts API
 export const postsAPI = {
   getAllPosts: (page = 0, size = 10) => apiClient.get(`/posts?page=${page}&size=${size}`),
+  getAllPostsAdmin: (page = 0, size = 10) => apiClient.get(`/posts/admin?page=${page}&size=${size}`),
   getPostBySlug: (slug) => apiClient.get(`/posts/slug/${slug}`),
   getTrendingPosts: () => apiClient.get('/posts/trending'),
   searchPosts: (keyword, page = 0, size = 10) => apiClient.get(`/posts/search?keyword=${keyword}&page=${page}&size=${size}`),
   getPostsByCategory: (categoryId, page = 0, size = 10) => apiClient.get(`/posts/category/${categoryId}?page=${page}&size=${size}`),
   createPost: (data) => apiClient.post('/posts', data),
+  uploadPostImage: (formData) => apiClient.post('/posts/upload-image', formData, { headers: { 'Content-Type': 'multipart/form-data' } }),
   updatePost: (id, data) => apiClient.put(`/posts/${id}`, data),
   deletePost: (id) => apiClient.delete(`/posts/${id}`),
+  archivePost: (id) => apiClient.put(`/posts/${id}/archive`),
   likePost: (postId) => apiClient.post(`/posts/${postId}/like`),
   unlikePost: (postId) => apiClient.post(`/posts/${postId}/unlike`),
 };
@@ -51,4 +54,5 @@ export const notificationsAPI = {
 export const usersAPI = {
   getCurrentProfile: () => apiClient.get('/users/profile'),
   updateProfile: (data) => apiClient.put('/users/profile', data),
+  uploadAvatar: (formData) => apiClient.post('/users/profile/avatar', formData, { headers: { 'Content-Type': 'multipart/form-data' } }),
 };

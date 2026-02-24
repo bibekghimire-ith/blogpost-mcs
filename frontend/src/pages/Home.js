@@ -1,19 +1,25 @@
 import React, { useEffect, useState } from 'react';
 import { Spinner } from 'react-bootstrap';
 import { Link } from 'react-router-dom';
-import { postsAPI } from '../services/api';
+import { postsAPI, categoriesAPI } from '../services/api';
 import { formatDistanceToNow } from 'date-fns';
+import { FiTrendingUp, FiClock, FiEye, FiHeart, FiMessageCircle, FiArrowRight } from 'react-icons/fi';
 import CategoryNav from '../components/CategoryNav';
 
 const Home = () => {
   const [posts, setPosts] = useState([]);
+  const [trendingPosts, setTrendingPosts] = useState([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     const fetchData = async () => {
       try {
-        const response = await postsAPI.getAllPosts(0, 30);
-        setPosts(response.data.content);
+        const [postsRes, trendingRes] = await Promise.all([
+          postsAPI.getAllPosts(0, 12),
+          postsAPI.getTrendingPosts()
+        ]);
+        setPosts(postsRes.data.content);
+        setTrendingPosts(trendingRes.data?.slice(0, 4) || []);
       } catch (error) {
         console.error('Error fetching data:', error);
       } finally {
@@ -24,47 +30,120 @@ const Home = () => {
   }, []);
 
   if (loading) {
-    return <div className="text-center mt-5"><Spinner animation="border" variant="warning" /></div>;
+    return (
+      <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '400px' }}>
+        <Spinner animation="border" />
+      </div>
+    );
   }
 
   return (
-    <div className="content-wrapper">
-      <CategoryNav />
-      <div className="hn-list">
-        {posts.map((post, index) => (
-          <div key={post.id} className="hn-item">
-            <div className="hn-item-number">{index + 1}.</div>
-            {post.featuredImage && (
-              <img src={post.featuredImage} alt="" className="hn-item-thumbnail" />
-            )}
-            <div className="hn-item-content">
-              <div className="hn-title-row">
-                <span className="upvote">▲</span>
-                <Link to={`/posts/${post.slug}`} className="hn-title">
-                  {post.title}
-                </Link>
-                {post.category && (
-                  <Link to={`/category/${post.category.slug}`} className="category-badge">
-                    {post.category.name}
-                  </Link>
-                )}
-              </div>
-              <div className="hn-meta">
-                <span>{post.viewCount} points</span> by{' '}
-                <Link to={`/user/${post.author?.username}`}>{post.author?.username || 'unknown'}</Link>{' '}
-                <span>
-                  {post.publishedAt ? formatDistanceToNow(new Date(post.publishedAt), { addSuffix: true }) : 'recently'}
-                </span>{' '}
-                | <Link to={`/posts/${post.slug}`}>{post.commentCount || 0} comments</Link>
-              </div>
-            </div>
-          </div>
-        ))}
+    <div className="bf-fade-in">
+      {/* Hero Section */}
+      <div className="bf-hero">
+        <h1>Stay Ahead in Tech</h1>
+        <p>Curated engineering insights, system design deep-dives, and the latest in software development.</p>
       </div>
 
-      <div style={{ marginTop: '20px', paddingLeft: '35px' }}>
-        <Link to="/posts" className="text-muted" style={{ fontWeight: 'bold' }}>More</Link>
-      </div>
+      {/* Category Navigation */}
+      <CategoryNav />
+
+      {/* Trending Section */}
+      {trendingPosts.length > 0 && (
+        <section style={{ marginBottom: 'var(--space-2xl)' }}>
+          <div className="bf-section-header">
+            <h2 className="bf-section-title">
+              <FiTrendingUp className="bf-section-title-icon" />
+              Trending
+            </h2>
+            <Link to="/posts" className="bf-see-all">View all <FiArrowRight size={14} /></Link>
+          </div>
+
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: 'var(--space-lg)' }}>
+            {trendingPosts.map((post) => (
+              <Link key={post.id} to={`/posts/${post.slug}`} style={{ textDecoration: 'none' }}>
+                <div className="bf-card hover-scale" style={{ height: '100%' }}>
+                  {post.featuredImage && (
+                    <img
+                      src={post.featuredImage}
+                      alt={post.title}
+                      style={{
+                        width: '100%',
+                        height: '160px',
+                        objectFit: 'cover',
+                        borderRadius: 'var(--radius-md)',
+                        marginBottom: 'var(--space-md)'
+                      }}
+                    />
+                  )}
+                  {post.category && (
+                    <span className="bf-article-card-category">{post.category.name}</span>
+                  )}
+                  <h3 style={{
+                    fontSize: '1.05rem',
+                    fontWeight: 700,
+                    color: 'var(--text-primary)',
+                    margin: 'var(--space-sm) 0',
+                    lineHeight: 1.4
+                  }}>
+                    {post.title}
+                  </h3>
+                  <div className="bf-article-card-meta">
+                    <span className="bf-article-card-meta-item"><FiEye size={14} /> {post.viewCount}</span>
+                    <span className="bf-article-card-meta-item"><FiHeart size={14} /> {post.likeCount || 0}</span>
+                    <span className="bf-article-card-meta-item"><FiMessageCircle size={14} /> {post.commentCount || 0}</span>
+                  </div>
+                </div>
+              </Link>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {/* Latest Articles */}
+      <section>
+        <div className="bf-section-header">
+          <h2 className="bf-section-title">
+            <FiClock className="bf-section-title-icon" />
+            Latest Articles
+          </h2>
+          <Link to="/posts" className="bf-see-all">View all <FiArrowRight size={14} /></Link>
+        </div>
+
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-md)' }}>
+          {posts.map((post) => (
+            <Link key={post.id} to={`/posts/${post.slug}`} style={{ textDecoration: 'none' }}>
+              <div className="bf-article-card">
+                {post.featuredImage && (
+                  <img src={post.featuredImage} alt={post.title} className="bf-article-card-img" />
+                )}
+                <div className="bf-article-card-body">
+                  {post.category && (
+                    <span className="bf-article-card-category">{post.category.name}</span>
+                  )}
+                  <h3 className="bf-article-card-title">{post.title}</h3>
+                  {post.excerpt && (
+                    <p className="bf-article-card-excerpt">{post.excerpt}</p>
+                  )}
+                  <div className="bf-article-card-meta">
+                    <span className="bf-article-card-meta-item">
+                      by <strong>{post.author?.username || 'unknown'}</strong>
+                    </span>
+                    <span className="bf-article-card-meta-item">
+                      {post.publishedAt
+                        ? formatDistanceToNow(new Date(post.publishedAt), { addSuffix: true })
+                        : 'recently'}
+                    </span>
+                    <span className="bf-article-card-meta-item"><FiEye size={14} /> {post.viewCount}</span>
+                    <span className="bf-article-card-meta-item"><FiHeart size={14} /> {post.likeCount || 0}</span>
+                    <span className="bf-article-card-meta-item"><FiMessageCircle size={14} /> {post.commentCount || 0}</span>
+                  </div>
+                </div>
+              </div>
+            </Link>
+          ))}
+        </div>
+      </section>
     </div>
   );
 };

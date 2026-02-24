@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Table, Button, Spinner, Badge, Alert, Form } from 'react-bootstrap';
 import { Link, useNavigate } from 'react-router-dom';
-import { FiEdit2, FiTrash2, FiPlus, FiExternalLink } from 'react-icons/fi';
+import { FiEdit2, FiTrash2, FiPlus, FiExternalLink, FiArchive } from 'react-icons/fi';
 import { postsAPI } from '../../services/api';
 
 const ManagePosts = () => {
@@ -20,7 +20,7 @@ const ManagePosts = () => {
     const fetchPosts = async () => {
         try {
             setLoading(true);
-            const { data } = await postsAPI.getAllPosts(page, 20); // slightly larger page size for admin
+            const { data } = await postsAPI.getAllPostsAdmin(page, 20); // use admin endpoint
             setPosts(data.content);
             setTotalPages(data.totalPages);
             setError(null);
@@ -39,6 +39,17 @@ const ManagePosts = () => {
                 fetchPosts(); // reload
             } catch (err) {
                 alert('Failed to delete post.');
+            }
+        }
+    };
+
+    const handleArchive = async (postId) => {
+        if (window.confirm("Are you sure you want to archive this post?")) {
+            try {
+                await postsAPI.archivePost(postId);
+                fetchPosts(); // reload
+            } catch (err) {
+                alert('Failed to archive post.');
             }
         }
     };
@@ -99,6 +110,9 @@ const ManagePosts = () => {
                                             </Button>
                                             <Button as={Link} to={`/admin/posts/edit/${post.slug}`} variant="outline-primary" size="sm" className="rounded-circle p-2 d-flex align-items-center justify-content-center" title="Edit Post" style={{ width: 32, height: 32 }}>
                                                 <FiEdit2 size={14} />
+                                            </Button>
+                                            <Button variant="outline-warning" size="sm" className="rounded-circle p-2 d-flex align-items-center justify-content-center" title="Archive Post" style={{ width: 32, height: 32 }} onClick={() => handleArchive(post.id)}>
+                                                <FiArchive size={14} />
                                             </Button>
                                             <Button variant="outline-danger" size="sm" className="rounded-circle p-2 d-flex align-items-center justify-content-center" title="Delete Post" style={{ width: 32, height: 32 }} onClick={() => handleDelete(post.id)}>
                                                 <FiTrash2 size={14} />

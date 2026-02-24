@@ -25,6 +25,9 @@ public class UserController {
     @Autowired
     private UserService userService;
 
+    @Autowired
+    private com.newsportal.service.ImageService imageService;
+
     @GetMapping("/profile")
     public ResponseEntity<UserDTO> getCurrentUserProfile() {
         try {
@@ -45,6 +48,24 @@ public class UserController {
             UserDTO updatedUser = userService.updateProfile(user, request);
             return ResponseEntity.ok(updatedUser);
         } catch (Exception e) {
+            return ResponseEntity.status(400).body(null);
+        }
+    }
+
+    @PostMapping("/profile/avatar")
+    public ResponseEntity<UserDTO> uploadAvatar(
+            @RequestParam("file") org.springframework.web.multipart.MultipartFile file) {
+        try {
+            User user = (User) SecurityContextHolder.getContext().getAuthentication().getPrincipal();
+            String avatarUrl = imageService.saveAvatar(file);
+
+            UpdateProfileRequest updateRequest = new UpdateProfileRequest();
+            updateRequest.setProfileImage(avatarUrl);
+
+            UserDTO updatedUser = userService.updateProfile(user, updateRequest);
+            return ResponseEntity.ok(updatedUser);
+        } catch (Exception e) {
+            e.printStackTrace();
             return ResponseEntity.status(400).body(null);
         }
     }

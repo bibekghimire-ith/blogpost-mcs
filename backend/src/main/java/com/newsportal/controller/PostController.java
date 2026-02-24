@@ -36,6 +36,25 @@ public class PostController {
     @Autowired
     private EmailService emailService;
 
+    @Autowired
+    private com.newsportal.service.ImageService imageService;
+
+    @PostMapping("/upload-image")
+    public ResponseEntity<java.util.Map<String, String>> uploadPostImage(
+            @RequestParam("file") org.springframework.web.multipart.MultipartFile file) {
+        try {
+            Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+            if (auth == null || !(auth.getPrincipal() instanceof User)) {
+                return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+            }
+            String imageUrl = imageService.savePostImage(file);
+            return ResponseEntity.ok(java.util.Collections.singletonMap("url", imageUrl));
+        } catch (Exception e) {
+            e.printStackTrace();
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST).build();
+        }
+    }
+
     @PostMapping
     public ResponseEntity<PostDTO> createPost(@RequestBody CreatePostRequest request) {
         try {
@@ -73,6 +92,17 @@ public class PostController {
         }
     }
 
+    @PutMapping("/{id}/archive")
+    public ResponseEntity<String> archivePost(@PathVariable Long id) {
+        try {
+            User author = (User) SecurityContextHolder.getContext().getAuthentication().getPrincipal();
+            postService.archivePost(id, author);
+            return ResponseEntity.ok("Post archived successfully");
+        } catch (Exception e) {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(e.getMessage());
+        }
+    }
+
     @GetMapping("/slug/{slug}")
     public ResponseEntity<PostDTO> getPostBySlug(@PathVariable String slug) {
         try {
@@ -89,6 +119,26 @@ public class PostController {
             @RequestParam(defaultValue = "10") int size) {
         try {
             Page<PostDTO> posts = postService.getAllPublishedPosts(page, size);
+            return ResponseEntity.ok(posts);
+        } catch (Exception e) {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(null);
+        }
+    }
+
+    @GetMapping("/admin")
+    public ResponseEntity<Page<PostDTO>> getAllPostsAdmin(
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size) {
+        try {
+            Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+            if (auth == null || !(auth.getPrincipal() instanceof User)) {
+                return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+            }
+            User user = (User) auth.getPrincipal();
+            if (!user.getRole().name().equals("ADMIN") && !user.getRole().name().equals("SUPERUSER")) {
+                return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+            }
+            Page<PostDTO> posts = postService.getAllPostsAdmin(page, size);
             return ResponseEntity.ok(posts);
         } catch (Exception e) {
             return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(null);
