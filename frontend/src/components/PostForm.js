@@ -14,6 +14,7 @@ const PostForm = ({ initialData, onSubmit, onCancel, isSubmitting }) => {
         subcategoryId: '',
         featuredImage: '',
         status: 'DRAFT',
+        additionalImages: [],
         ...initialData
     });
 
@@ -22,7 +23,9 @@ const PostForm = ({ initialData, onSubmit, onCancel, isSubmitting }) => {
     const [categories, setCategories] = useState([]);
     const [loading, setLoading] = useState(true);
     const [uploadingImage, setUploadingImage] = useState(false);
+    const [uploadingAdditionalImages, setUploadingAdditionalImages] = useState(false);
     const fileInputRef = useRef(null);
+    const additionalFileInputRef = useRef(null);
 
     useEffect(() => {
         const fetchCategories = async () => {
@@ -57,6 +60,44 @@ const PostForm = ({ initialData, onSubmit, onCancel, isSubmitting }) => {
             setUploadingImage(false);
             e.target.value = null;
         }
+    };
+
+    const handleAdditionalImageUpload = async (e) => {
+        const files = Array.from(e.target.files);
+        if (files.length === 0) return;
+
+        setUploadingAdditionalImages(true);
+        const uploadedUrls = [];
+
+        for (const file of files) {
+            const imgData = new FormData();
+            imgData.append('file', file);
+            try {
+                const res = await postsAPI.uploadPostImage(imgData);
+                const url = typeof res.data === 'string' ? res.data : res.data.url;
+                uploadedUrls.push(url);
+            } catch (error) {
+                console.error('Error uploading additional image:', error);
+                alert(`Failed to upload ${file.name}.`);
+            }
+        }
+
+        if (uploadedUrls.length > 0) {
+            setFormData(prev => ({
+                ...prev,
+                additionalImages: [...(prev.additionalImages || []), ...uploadedUrls]
+            }));
+        }
+
+        setUploadingAdditionalImages(false);
+        e.target.value = null;
+    };
+
+    const removeAdditionalImage = (indexToRemove) => {
+        setFormData(prev => ({
+            ...prev,
+            additionalImages: prev.additionalImages.filter((_, index) => index !== indexToRemove)
+        }));
     };
 
     const handleChange = (e) => {
@@ -152,7 +193,7 @@ const PostForm = ({ initialData, onSubmit, onCancel, isSubmitting }) => {
                         <Form.Label className="d-flex align-items-center gap-2"><FiImage /> Featured Image</Form.Label>
                         <div className="d-flex gap-2 mb-2">
                             <Form.Control
-                                type="url"
+                                type="text"
                                 name="featuredImage"
                                 value={formData.featuredImage}
                                 onChange={handleChange}
@@ -180,6 +221,65 @@ const PostForm = ({ initialData, onSubmit, onCancel, isSubmitting }) => {
                         {formData.featuredImage && (
                             <div className="mt-3 rounded overflow-hidden shadow-sm" style={{ height: '200px', width: '100%', maxWidth: '400px' }}>
                                 <img src={formData.featuredImage} alt="Featured Preview" className="w-100 h-100 object-fit-cover" />
+                            </div>
+                        )}
+                    </Form.Group>
+
+                    <Form.Group className="mb-4">
+                        <Form.Label className="d-flex align-items-center gap-2"><FiImage /> Additional Images</Form.Label>
+                        <div className="d-flex gap-2 mb-2">
+                            <input
+                                type="file"
+                                ref={additionalFileInputRef}
+                                onChange={handleAdditionalImageUpload}
+                                accept="image/jpeg, image/png, image/webp"
+                                multiple
+                                style={{ display: 'none' }}
+                            />
+                            <Button
+                                variant="outline-primary"
+                                onClick={() => additionalFileInputRef.current.click()}
+                                disabled={uploadingAdditionalImages}
+                                className="d-flex align-items-center gap-2"
+                            >
+                                {uploadingAdditionalImages ? <Spinner animation="border" size="sm" /> : 'Upload Additional Images'}
+                            </Button>
+                        </div>
+                        <Form.Text className="text-muted">Upload multiple images to include in your post content. You can copy their URLs to embed them in markdown.</Form.Text>
+
+                        {formData.additionalImages && formData.additionalImages.length > 0 && (
+                            <div className="d-flex flex-wrap gap-3 mt-3">
+                                {formData.additionalImages.map((url, index) => (
+                                    <div key={index} className="position-relative border rounded p-1 shadow-sm" style={{ width: '150px' }}>
+                                        <div className="rounded overflow-hidden" style={{ height: '100px' }}>
+                                            <img src={url} alt={`Additional ${index + 1}`} className="w-100 h-100 object-fit-cover" />
+                                        </div>
+                                        <div className="mt-2 mb-1 text-center">
+                                            <Button
+                                                variant="outline-secondary"
+                                                size="sm"
+                                                className="w-100 d-flex justify-content-center align-items-center"
+                                                onClick={() => {
+                                                    navigator.clipboard.writeText(`![Image](${url})`);
+                                                    alert('Markdown copied to clipboard!');
+                                                }}
+                                                title="Copy Markdown"
+                                                style={{ fontSize: '0.75rem', padding: '0.2rem' }}
+                                            >
+                                                Copy MD
+                                            </Button>
+                                        </div>
+                                        <button
+                                            type="button"
+                                            className="btn btn-danger btn-sm position-absolute rounded-circle d-flex p-1"
+                                            style={{ top: '-10px', right: '-10px' }}
+                                            onClick={() => removeAdditionalImage(index)}
+                                            title="Remove image"
+                                        >
+                                            <FiX size={14} />
+                                        </button>
+                                    </div>
+                                ))}
                             </div>
                         )}
                     </Form.Group>

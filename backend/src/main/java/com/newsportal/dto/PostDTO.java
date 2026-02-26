@@ -28,4 +28,5 @@ public class PostDTO {
     private SubcategoryDTO subcategory;
     private Set<TagDTO> tags;
     private List<CommentDTO> comments;
+    private List<String> additionalImages;
 }

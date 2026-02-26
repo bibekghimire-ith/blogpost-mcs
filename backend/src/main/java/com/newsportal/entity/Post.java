@@ -30,7 +30,14 @@ public class Post {
     @Column(columnDefinition = "TEXT")
     private String excerpt;
 
+    @Column(length = 2000)
     private String featuredImage;
+
+    @ElementCollection(fetch = FetchType.LAZY)
+    @CollectionTable(name = "post_images", joinColumns = @JoinColumn(name = "post_id"))
+    @Column(name = "image_url", length = 2000)
+    @Builder.Default
+    private List<String> additionalImages = new ArrayList<>();
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)

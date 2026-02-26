@@ -22,6 +22,9 @@ public class UserService {
     private UserRepository userRepository;
 
     @Autowired
+    private ImageService imageService;
+
+    @Autowired
     private ModelMapper modelMapper;
 
     @Autowired
@@ -48,12 +51,27 @@ public class UserService {
             throw new RuntimeException("Invalid role specified");
         }
 
+        String avatarUrl = null;
+        if (request.getProfileImage() != null) {
+            if (request.getProfileImage().startsWith("http")) {
+                try {
+                    avatarUrl = imageService.downloadImage(request.getProfileImage(), "avatar");
+                } catch (Exception e) {
+                    System.err.println("Warning: Failed to download avatar image: " + e.getMessage());
+                    avatarUrl = request.getProfileImage();
+                }
+            } else {
+                avatarUrl = request.getProfileImage();
+            }
+        }
+
         User user = User.builder()
                 .username(request.getUsername())
                 .email(request.getEmail())
                 .password(passwordEncoder.encode(request.getPassword()))
                 .firstName(request.getFirstName())
                 .lastName(request.getLastName())
+                .profileImage(avatarUrl)
                 .role(role)
                 .userType(UserType.HUMAN)
                 .isActive(true)
@@ -92,8 +110,19 @@ public class UserService {
             user.setLastName(request.getLastName());
         if (request.getBio() != null)
             user.setBio(request.getBio());
-        if (request.getProfileImage() != null)
-            user.setProfileImage(request.getProfileImage());
+
+        if (request.getProfileImage() != null) {
+            if (request.getProfileImage().startsWith("http")) {
+                try {
+                    user.setProfileImage(imageService.downloadImage(request.getProfileImage(), "avatar"));
+                } catch (Exception e) {
+                    System.err.println("Warning: Failed to download avatar image: " + e.getMessage());
+                    user.setProfileImage(request.getProfileImage());
+                }
+            } else {
+                user.setProfileImage(request.getProfileImage());
+            }
+        }
 
         User savedUser = userRepository.save(user);
         return convertToDTO(savedUser);

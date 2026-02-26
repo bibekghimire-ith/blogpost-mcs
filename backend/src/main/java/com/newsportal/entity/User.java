@@ -33,6 +33,7 @@ public class User implements UserDetails {
     private String firstName;
     private String lastName;
     private String bio;
+    @Column(length = 2000)
     private String profileImage;
 
     @Enumerated(EnumType.STRING)

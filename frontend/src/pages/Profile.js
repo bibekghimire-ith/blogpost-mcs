@@ -171,8 +171,13 @@ const Profile = () => {
                             />
                         </div>
                         <h4 className="mb-1 fw-bold" style={{ color: 'var(--text-primary)' }}>{user?.username}</h4>
-                        <span className="badge bg-primary px-3 py-2 mt-2 rounded-pill" style={{ letterSpacing: '0.5px' }}>
-                            {user?.role === 'ROLE_SUPERUSER' ? 'Admin' : 'User'}
+                        {user?.email && (
+                            <div className="text-muted mb-2" style={{ fontSize: '0.9rem' }}>
+                                {user.email}
+                            </div>
+                        )}
+                        <span className="badge bg-primary px-3 py-2 mt-1 rounded-pill" style={{ letterSpacing: '0.5px' }}>
+                            {user?.role === 'ROLE_SUPERUSER' ? 'Admin' : user?.role === 'ROLE_ADMIN' ? 'Admin' : user?.role?.replace('ROLE_', '') || 'User'}
                         </span>
                     </div>
                 </div>

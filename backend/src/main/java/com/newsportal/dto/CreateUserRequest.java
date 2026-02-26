@@ -33,4 +33,6 @@ public class CreateUserRequest {
 
     @NotNull(message = "Role is required")
     private String role;
+
+    private String profileImage;
 }

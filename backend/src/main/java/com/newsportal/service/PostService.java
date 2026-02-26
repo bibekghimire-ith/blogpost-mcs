@@ -38,6 +38,9 @@ public class PostService {
     private TagRepository tagRepository;
 
     @Autowired
+    private ImageService imageService;
+
+    @Autowired
     private ModelMapper modelMapper;
 
     @Autowired
@@ -49,7 +52,35 @@ public class PostService {
         post.setSlug(SlugUtil.generateSlug(request.getTitle()));
         post.setContent(request.getContent());
         post.setExcerpt(request.getExcerpt());
-        post.setFeaturedImage(request.getFeaturedImage());
+
+        if (request.getFeaturedImage() != null) {
+            if (request.getFeaturedImage().startsWith("http")) {
+                try {
+                    post.setFeaturedImage(imageService.downloadImage(request.getFeaturedImage(), "post"));
+                } catch (Exception e) {
+                    System.err.println("Warning: Failed to download featured image: " + e.getMessage());
+                    post.setFeaturedImage(request.getFeaturedImage());
+                }
+            } else {
+                post.setFeaturedImage(request.getFeaturedImage());
+            }
+        }
+
+        if (request.getAdditionalImages() != null) {
+            List<String> processedImages = request.getAdditionalImages().stream().map(img -> {
+                if (img != null && img.startsWith("http")) {
+                    try {
+                        return imageService.downloadImage(img, "post");
+                    } catch (Exception e) {
+                        System.err.println("Warning: Failed to download additional image: " + e.getMessage());
+                        return img;
+                    }
+                }
+                return img;
+            }).collect(Collectors.toList());
+            post.setAdditionalImages(processedImages);
+        }
+
         post.setStatus(PostStatus.valueOf(request.getStatus()));
         post.setAuthor(author);
 
@@ -79,7 +110,35 @@ public class PostService {
         post.setSlug(SlugUtil.generateSlug(request.getTitle()));
         post.setContent(request.getContent());
         post.setExcerpt(request.getExcerpt());
-        post.setFeaturedImage(request.getFeaturedImage());
+
+        if (request.getFeaturedImage() != null) {
+            if (request.getFeaturedImage().startsWith("http")) {
+                try {
+                    post.setFeaturedImage(imageService.downloadImage(request.getFeaturedImage(), "post"));
+                } catch (Exception e) {
+                    System.err.println("Warning: Failed to download featured image: " + e.getMessage());
+                    post.setFeaturedImage(request.getFeaturedImage());
+                }
+            } else {
+                post.setFeaturedImage(request.getFeaturedImage());
+            }
+        }
+
+        if (request.getAdditionalImages() != null) {
+            List<String> processedImages = request.getAdditionalImages().stream().map(img -> {
+                if (img != null && img.startsWith("http")) {
+                    try {
+                        return imageService.downloadImage(img, "post");
+                    } catch (Exception e) {
+                        System.err.println("Warning: Failed to download additional image: " + e.getMessage());
+                        return img;
+                    }
+                }
+                return img;
+            }).collect(Collectors.toList());
+            post.setAdditionalImages(processedImages);
+        }
+
         post.setStatus(PostStatus.valueOf(request.getStatus()));
 
         Post updatedPost = postRepository.save(post);
