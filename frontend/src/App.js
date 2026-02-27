@@ -18,6 +18,7 @@ import ManageUsers from './pages/admin/ManageUsers';
 import ManagePosts from './pages/admin/ManagePosts';
 import ManageCategories from './pages/admin/ManageCategories';
 import CategoryPosts from './pages/CategoryPosts';
+import SearchResults from './pages/SearchResults';
 import ProtectedRoute from './components/ProtectedRoute';
 import 'bootstrap/dist/css/bootstrap.min.css';
 import './App.css';
@@ -35,6 +36,7 @@ function App() {
                 <Route path="/posts" element={<PostsList />} />
                 <Route path="/posts/:slug" element={<PostDetail />} />
                 <Route path="/category/:slug" element={<CategoryPosts />} />
+                <Route path="/search" element={<SearchResults />} />
                 <Route path="/login" element={<Login />} />
                 <Route path="/register" element={<Register />} />
                 <Route path="/notifications" element={<ProtectedRoute><Notifications /></ProtectedRoute>} />

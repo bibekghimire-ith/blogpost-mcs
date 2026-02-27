@@ -72,7 +72,7 @@ const PostsList = () => {
             <Link key={post.id} to={`/posts/${post.slug}`} style={{ textDecoration: 'none' }}>
               <div className="bf-article-card">
                 {post.featuredImage && (
-                  <img src={post.featuredImage} alt={post.title} className="bf-article-card-img" />
+                  <img src={post.featuredImage.startsWith('http') ? post.featuredImage : `http://localhost:8085/${post.featuredImage}`} alt={post.title} className="bf-article-card-img" />
                 )}
                 <div className="bf-article-card-body">
                   {post.category && (
@@ -107,7 +107,7 @@ const PostsList = () => {
               <div className="bf-card hover-scale" style={{ height: '100%' }}>
                 {post.featuredImage && (
                   <img
-                    src={post.featuredImage}
+                    src={post.featuredImage.startsWith('http') ? post.featuredImage : `http://localhost:8085/${post.featuredImage}`}
                     alt={post.title}
                     style={{
                       width: '100%',

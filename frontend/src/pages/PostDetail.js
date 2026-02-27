@@ -153,7 +153,7 @@ const PostDetail = () => {
       {post.featuredImage && (
         <div style={{ marginBottom: 'var(--space-xl)', borderRadius: 'var(--radius-lg)', overflow: 'hidden', border: '1px solid var(--border-color)' }}>
           <img
-            src={post.featuredImage}
+            src={post.featuredImage.startsWith('http') ? post.featuredImage : `http://localhost:8085/${post.featuredImage}`}
             alt={post.title}
             style={{ width: '100%', maxHeight: '500px', objectFit: 'cover' }}
           />

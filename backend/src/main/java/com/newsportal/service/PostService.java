@@ -10,18 +10,22 @@ import com.newsportal.repository.PostRepository;
 import com.newsportal.repository.SubcategoryRepository;
 import com.newsportal.repository.TagRepository;
 import com.newsportal.util.SlugUtil;
+import lombok.extern.slf4j.Slf4j;
 import org.modelmapper.ModelMapper;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 
+import jakarta.persistence.criteria.Predicate;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.stream.Collectors;
 
+@Slf4j
 @Service
 public class PostService {
 
@@ -53,12 +57,15 @@ public class PostService {
         post.setContent(request.getContent());
         post.setExcerpt(request.getExcerpt());
 
+        log.info("[SERVICE] Creating new post: '{}' by user: {}", request.getTitle(), author.getUsername());
+
         if (request.getFeaturedImage() != null) {
             if (request.getFeaturedImage().startsWith("http")) {
                 try {
                     post.setFeaturedImage(imageService.downloadImage(request.getFeaturedImage(), "post"));
                 } catch (Exception e) {
-                    System.err.println("Warning: Failed to download featured image: " + e.getMessage());
+                    log.warn("[EXTERNAL] Failed to download featured image: {}. Falling back to original URL.",
+                            e.getMessage());
                     post.setFeaturedImage(request.getFeaturedImage());
                 }
             } else {
@@ -72,7 +79,8 @@ public class PostService {
                     try {
                         return imageService.downloadImage(img, "post");
                     } catch (Exception e) {
-                        System.err.println("Warning: Failed to download additional image: " + e.getMessage());
+                        log.warn("[EXTERNAL] Failed to download additional image: {}. Falling back to original URL.",
+                                e.getMessage());
                         return img;
                     }
                 }
@@ -111,12 +119,15 @@ public class PostService {
         post.setContent(request.getContent());
         post.setExcerpt(request.getExcerpt());
 
+        log.info("[SERVICE] Updating post id: {} by user: {}", postId, author.getUsername());
+
         if (request.getFeaturedImage() != null) {
             if (request.getFeaturedImage().startsWith("http")) {
                 try {
                     post.setFeaturedImage(imageService.downloadImage(request.getFeaturedImage(), "post"));
                 } catch (Exception e) {
-                    System.err.println("Warning: Failed to download featured image: " + e.getMessage());
+                    log.warn("[EXTERNAL] Failed to download featured image: {}. Falling back to original URL.",
+                            e.getMessage());
                     post.setFeaturedImage(request.getFeaturedImage());
                 }
             } else {
@@ -130,7 +141,8 @@ public class PostService {
                     try {
                         return imageService.downloadImage(img, "post");
                     } catch (Exception e) {
-                        System.err.println("Warning: Failed to download additional image: " + e.getMessage());
+                        log.warn("[EXTERNAL] Failed to download additional image: {}. Falling back to original URL.",
+                                e.getMessage());
                         return img;
                     }
                 }
@@ -168,8 +180,32 @@ public class PostService {
     }
 
     public Page<PostDTO> searchPosts(String keyword, int page, int size) {
-        Pageable pageable = PageRequest.of(page, size);
-        return postRepository.searchPosts(keyword, pageable)
+        Pageable pageable = PageRequest.of(page, size, Sort.by("publishedAt").descending());
+
+        Specification<Post> spec = (root, query, cb) -> {
+            Predicate statusPredicate = cb.equal(root.get("status"), PostStatus.PUBLISHED);
+
+            if (keyword == null || keyword.trim().isEmpty()) {
+                return statusPredicate;
+            }
+
+            String[] tokens = keyword.trim().toLowerCase().split("\\s+");
+            Predicate finalPredicate = cb.conjunction();
+
+            for (String token : tokens) {
+                String likePattern = "%" + token + "%";
+                Predicate titleMatch = cb.like(cb.lower(root.get("title")), likePattern);
+                Predicate contentMatch = cb.like(cb.lower(root.get("content")), likePattern);
+                Predicate excerptMatch = cb.like(cb.lower(root.get("excerpt")), likePattern);
+
+                Predicate tokenMatch = cb.or(titleMatch, contentMatch, excerptMatch);
+                finalPredicate = cb.and(finalPredicate, tokenMatch);
+            }
+
+            return cb.and(statusPredicate, finalPredicate);
+        };
+
+        return postRepository.findAll(spec, pageable)
                 .map(this::convertToDTO);
     }
 
@@ -205,6 +241,7 @@ public class PostService {
             throw new RuntimeException("You do not have permission to delete this post");
         }
 
+        log.info("[SERVICE] Deleting post id: {} by user: {}", postId, author.getUsername());
         postRepository.delete(post);
     }
 

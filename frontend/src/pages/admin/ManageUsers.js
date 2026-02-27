@@ -1,6 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { Table, Button, Spinner, Badge, Form, Alert, Modal } from 'react-bootstrap';
 import { FiEdit2, FiTrash2, FiUserPlus, FiCheckCircle, FiUsers } from 'react-icons/fi';
+import { format } from 'date-fns';
+import { useAuth } from '../../context/AuthContext';
 import apiClient from '../../utils/apiClient'; // Assuming we can use apiClient directly or usersAPI
 
 // NOTE: Since we only added admin endpoints to UserController, we will call them via apiClient directly.
@@ -8,6 +10,8 @@ const ManageUsers = () => {
     const [users, setUsers] = useState([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(null);
+    const { user: currentUserProfile } = useAuth();
+    const isSuperAdmin = currentUserProfile?.role === 'ROLE_SUPERADMIN' || currentUserProfile?.role === 'SUPERADMIN';
 
     // Modal states
     const [showModal, setShowModal] = useState(false);
@@ -131,19 +135,33 @@ const ManageUsers = () => {
                                     <td className="py-3 px-4 fw-medium text-white">{user.username}</td>
                                     <td className="py-3 text-muted">{user.email}</td>
                                     <td className="py-3">
-                                        <Badge bg={user.role === 'ADMIN' || user.role === 'SUPERUSER' ? 'danger' : user.role === 'WRITER' ? 'success' : 'secondary'} className="fw-normal bg-opacity-75">
-                                            {user.role || 'VIEWER'}
+                                        <Badge bg={user.role === 'ADMIN' || user.role === 'SUPERUSER' || user.role === 'SUPERADMIN' ? 'danger' : user.role === 'WRITER' ? 'success' : 'secondary'} className="fw-normal bg-opacity-75">
+                                            {user.role?.replace('ROLE_', '') || 'VIEWER'}
                                         </Badge>
                                     </td>
                                     <td className="py-3 text-muted small">
-                                        {new Date(user.createdAt).toLocaleDateString()}
+                                        {user.createdAt ? format(new Date(user.createdAt), 'MMM dd, yyyy') : 'Recently'}
                                     </td>
                                     <td className="py-3 text-end px-4">
                                         <div className="d-flex justify-content-end gap-2">
-                                            <Button variant="outline-primary" size="sm" className="rounded-circle p-2 d-flex align-items-center justify-content-center" style={{ width: 32, height: 32 }} onClick={() => handleShowEditModal(user)}>
+                                            <Button
+                                                variant="outline-primary"
+                                                size="sm"
+                                                className="rounded-circle p-2 d-flex align-items-center justify-content-center"
+                                                style={{ width: 32, height: 32 }}
+                                                onClick={() => handleShowEditModal(user)}
+                                                disabled={!isSuperAdmin && (user.role === 'ROLE_SUPERADMIN' || user.role === 'SUPERADMIN')}
+                                            >
                                                 <FiEdit2 size={14} />
                                             </Button>
-                                            <Button variant="outline-danger" size="sm" className="rounded-circle p-2 d-flex align-items-center justify-content-center" style={{ width: 32, height: 32 }} onClick={() => handleDelete(user.id)} disabled={user.role === 'ADMIN' || user.role === 'SUPERUSER'}>
+                                            <Button
+                                                variant="outline-danger"
+                                                size="sm"
+                                                className="rounded-circle p-2 d-flex align-items-center justify-content-center"
+                                                style={{ width: 32, height: 32 }}
+                                                onClick={() => handleDelete(user.id)}
+                                                disabled={user.role === 'ROLE_ADMIN' || user.role === 'ADMIN' || user.role === 'ROLE_SUPERUSER' || user.role === 'SUPERUSER' || user.role === 'ROLE_SUPERADMIN' || user.role === 'SUPERADMIN'}
+                                            >
                                                 <FiTrash2 size={14} />
                                             </Button>
                                         </div>
@@ -234,6 +252,7 @@ const ManageUsers = () => {
                                 <option value="WRITER">WRITER</option>
                                 <option value="EDITOR">EDITOR</option>
                                 <option value="ADMIN">ADMIN</option>
+                                {isSuperAdmin && <option value="SUPERADMIN">SUPERADMIN</option>}
                             </Form.Select>
                         </Form.Group>
 

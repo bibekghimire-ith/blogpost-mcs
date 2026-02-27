@@ -94,10 +94,11 @@ public class UserController {
     }
 
     @PutMapping("/{id}/role")
-    @PreAuthorize("hasAnyRole('ADMIN', 'SUPERUSER')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'SUPERUSER', 'SUPERADMIN')")
     public ResponseEntity<?> updateUserRole(@PathVariable Long id, @RequestParam String role) {
         try {
-            UserDTO user = userService.updateUserRole(id, role);
+            User performingUser = (User) SecurityContextHolder.getContext().getAuthentication().getPrincipal();
+            UserDTO user = userService.updateUserRole(performingUser, id, role);
             return ResponseEntity.ok(user);
         } catch (RuntimeException e) {
             return ResponseEntity.status(400).body(e.getMessage());
@@ -107,10 +108,11 @@ public class UserController {
     }
 
     @DeleteMapping("/{id}")
-    @PreAuthorize("hasAnyRole('ADMIN', 'SUPERUSER')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'SUPERUSER', 'SUPERADMIN')")
     public ResponseEntity<?> deleteUser(@PathVariable Long id) {
         try {
-            userService.deleteUser(id);
+            User performingUser = (User) SecurityContextHolder.getContext().getAuthentication().getPrincipal();
+            userService.deleteUser(performingUser, id);
             return ResponseEntity.ok("User deleted successfully");
         } catch (RuntimeException e) {
             return ResponseEntity.status(400).body(e.getMessage());

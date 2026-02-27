@@ -5,6 +5,7 @@ import com.newsportal.dto.CreateCommentRequest;
 import com.newsportal.entity.*;
 import com.newsportal.repository.CommentRepository;
 import com.newsportal.repository.PostRepository;
+import lombok.extern.slf4j.Slf4j;
 import org.modelmapper.ModelMapper;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
@@ -16,6 +17,7 @@ import org.springframework.stereotype.Service;
 
 import java.util.stream.Collectors;
 
+@Slf4j
 @Service
 public class CommentService {
 
@@ -47,6 +49,7 @@ public class CommentService {
             comment.setParentComment(parentComment);
         }
 
+        log.info("[SERVICE] Creating comment on post id: {} by user: {}", postId, author.getUsername());
         Comment savedComment = commentRepository.save(comment);
 
         if (comment.getParentComment() != null) {
@@ -75,6 +78,7 @@ public class CommentService {
             throw new RuntimeException("You do not have permission to delete this comment");
         }
 
+        log.info("[SERVICE] Deleting comment id: {} by user: {}", commentId, author.getUsername());
         commentRepository.delete(comment);
     }
 

@@ -10,7 +10,8 @@ const Profile = () => {
         firstName: '',
         lastName: '',
         bio: '',
-        profileImage: ''
+        profileImage: '',
+        email: ''
     });
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
@@ -29,7 +30,8 @@ const Profile = () => {
                     firstName: data.firstName || '',
                     lastName: data.lastName || '',
                     bio: data.bio || '',
-                    profileImage: data.profileImage || ''
+                    profileImage: data.profileImage || '',
+                    email: data.email || ''
                 });
             } catch (error) {
                 console.error('Error fetching profile:', error);
@@ -127,7 +129,9 @@ const Profile = () => {
                                     height: '180px',
                                     borderRadius: '50%',
                                     backgroundColor: 'var(--bg-surface-hover)',
-                                    backgroundImage: formData.profileImage ? `url(${formData.profileImage})` : 'none',
+                                    backgroundImage: formData.profileImage
+                                        ? `url(${formData.profileImage.startsWith('http') ? formData.profileImage : `http://localhost:8085/${formData.profileImage}`})`
+                                        : 'none',
                                     backgroundSize: 'cover',
                                     backgroundPosition: 'center',
                                     border: '4px solid var(--border-color)',
@@ -201,32 +205,38 @@ const Profile = () => {
                                         style={{ backgroundColor: 'var(--bg-input)', color: 'var(--text-primary)', borderColor: 'var(--border-color)', borderRadius: 'var(--radius-sm)', fontSize: '0.95rem' }}
                                     />
                                 </div>
-                                <div className="col-md-6">
-                                    <label className="form-label fw-semibold" style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>Last Name</label>
-                                    <input
-                                        type="text"
-                                        name="lastName"
-                                        value={formData.lastName}
-                                        onChange={handleChange}
-                                        className="form-control form-control-lg"
-                                        placeholder="Enter last name"
-                                        style={{ backgroundColor: 'var(--bg-input)', color: 'var(--text-primary)', borderColor: 'var(--border-color)', borderRadius: 'var(--radius-sm)', fontSize: '0.95rem' }}
-                                    />
-                                </div>
                             </div>
 
                             <div className="mb-4">
-                                <label className="form-label fw-semibold" style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>Profile Image URL</label>
+                                <label className="form-label fw-semibold" style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>Email Address</label>
                                 <input
-                                    type="text"
-                                    name="profileImage"
-                                    value={formData.profileImage}
+                                    type="email"
+                                    name="email"
+                                    value={formData.email}
                                     onChange={handleChange}
                                     className="form-control form-control-lg"
-                                    placeholder="https://example.com/avatar.jpg"
+                                    placeholder="yourname@example.com"
                                     style={{ backgroundColor: 'var(--bg-input)', color: 'var(--text-primary)', borderColor: 'var(--border-color)', borderRadius: 'var(--radius-sm)', fontSize: '0.95rem' }}
                                 />
-                                <div className="form-text mt-2" style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>You can upload an image using the camera icon or provide a direct URL here.</div>
+                                <div className="form-text mt-1" style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>We'll use this for your account notifications and security.</div>
+                            </div>
+
+                            <div className="mb-4">
+                                <label className="form-label fw-semibold" style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>Profile Image</label>
+                                {formData.profileImage && (formData.profileImage.startsWith('uploads/') || formData.profileImage.includes('/uploads/')) ? (
+                                    <div className="d-flex align-items-center p-2 rounded" style={{ backgroundColor: 'var(--bg-input)', border: '1px solid var(--border-color)' }}>
+                                        <span className="badge bg-success me-3 px-3 py-2"><FiCamera className="me-1" /> Secure Local Upload</span>
+                                        <button
+                                            type="button"
+                                            className="btn btn-sm btn-outline-danger ms-auto"
+                                            onClick={() => setFormData(prev => ({ ...prev, profileImage: '' }))}
+                                        >
+                                            Remove
+                                        </button>
+                                    </div>
+                                ) : (
+                                    <div className="text-muted small">No image uploaded. Use the camera icon on your avatar to upload one.</div>
+                                )}
                             </div>
 
                             <div className="mb-4">

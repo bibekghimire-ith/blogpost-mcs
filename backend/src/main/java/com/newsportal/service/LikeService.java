@@ -4,9 +4,11 @@ import com.newsportal.entity.*;
 import com.newsportal.repository.CommentRepository;
 import com.newsportal.repository.PostRepository;
 import com.newsportal.repository.UserRepository;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
+@Slf4j
 @Service
 public class LikeService {
 
@@ -29,6 +31,7 @@ public class LikeService {
         if (!post.getLikedByUsers().contains(user)) {
             post.getLikedByUsers().add(user);
             user.getLikedPosts().add(post);
+            log.info("[SERVICE] User: {} liked post id: {}", user.getUsername(), postId);
             postRepository.save(post);
             userRepository.save(user);
         }
@@ -60,6 +63,7 @@ public class LikeService {
         if (!comment.getLikedByUsers().contains(user)) {
             comment.getLikedByUsers().add(user);
             user.getLikedComments().add(comment);
+            log.info("[SERVICE] User: {} liked comment id: {}", user.getUsername(), commentId);
             commentRepository.save(comment);
             userRepository.save(user);
 

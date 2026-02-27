@@ -9,7 +9,7 @@ export const useAuth = () => {
 
 export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     const token = localStorage.getItem('accessToken');
@@ -19,12 +19,20 @@ export const AuthProvider = ({ children }) => {
   }, []);
 
   const loadUserProfile = async () => {
+    setLoading(true);
     try {
       const response = await usersAPI.getCurrentProfile();
       setUser(response.data);
     } catch (error) {
-      localStorage.clear();
-      setUser(null);
+      console.error('Failed to load user profile:', error);
+      // Only clear session if it's definitely an auth error (401/403)
+      if (error.response?.status === 401 || error.response?.status === 403) {
+        localStorage.removeItem('accessToken');
+        localStorage.removeItem('refreshToken');
+        setUser(null);
+      }
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -39,8 +47,16 @@ export const AuthProvider = ({ children }) => {
     setUser(null);
   };
 
+  const value = React.useMemo(() => ({
+    user,
+    loading,
+    login,
+    logout,
+    setUser
+  }), [user, loading]);
+
   return (
-    <AuthContext.Provider value={{ user, loading, login, logout, setUser }}>
+    <AuthContext.Provider value={value}>
       {children}
     </AuthContext.Provider>
   );

@@ -29,6 +29,8 @@ export const categoriesAPI = {
   getAllCategories: () => apiClient.get('/categories'),
   getCategoryBySlug: (slug) => apiClient.get(`/categories/${slug}`),
   createCategory: (data) => apiClient.post('/categories', data),
+  updateCategory: (id, data) => apiClient.put(`/categories/${id}`, data),
+  deleteCategory: (id) => apiClient.delete(`/categories/${id}`),
   getSubcategories: (categoryId) => apiClient.get(`/categories/${categoryId}/subcategories`),
   createSubcategory: (categoryId, data) => apiClient.post(`/categories/${categoryId}/subcategories`, data),
 };

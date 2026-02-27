@@ -7,6 +7,7 @@ import com.newsportal.entity.User;
 import com.newsportal.entity.UserRole;
 import com.newsportal.entity.UserType;
 import com.newsportal.repository.UserRepository;
+import lombok.extern.slf4j.Slf4j;
 import org.modelmapper.ModelMapper;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -15,6 +16,7 @@ import org.springframework.stereotype.Service;
 import java.util.List;
 import java.util.stream.Collectors;
 
+@Slf4j
 @Service
 public class UserService {
 
@@ -57,7 +59,8 @@ public class UserService {
                 try {
                     avatarUrl = imageService.downloadImage(request.getProfileImage(), "avatar");
                 } catch (Exception e) {
-                    System.err.println("Warning: Failed to download avatar image: " + e.getMessage());
+                    log.warn("[EXTERNAL] Failed to download avatar image: {}. Falling back to original URL.",
+                            e.getMessage());
                     avatarUrl = request.getProfileImage();
                 }
             } else {
@@ -78,28 +81,51 @@ public class UserService {
                 .emailVerified(true) // Assuming admins create verified users
                 .build();
 
+        log.info("[SERVICE] Creating new user: {} with role: {}", request.getUsername(), role);
         User savedUser = userRepository.save(user);
         return convertToDTO(savedUser);
     }
 
-    public UserDTO updateUserRole(Long id, String roleStr) {
-        User user = userRepository.findById(id)
+    public UserDTO updateUserRole(User performingUser, Long id, String roleStr) {
+        User targetUser = userRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("User not found"));
 
+        UserRole targetRole;
         try {
-            UserRole role = UserRole.valueOf(roleStr.toUpperCase());
-            user.setRole(role);
+            targetRole = UserRole.valueOf(roleStr.toUpperCase());
         } catch (IllegalArgumentException e) {
             throw new RuntimeException("Invalid role specified");
         }
 
-        User updatedUser = userRepository.save(user);
+        // Logic: Only SUPERADMIN can promote/demote to ADMIN or SUPERUSER/SUPERADMIN
+        if (targetRole == UserRole.ADMIN || targetRole == UserRole.SUPERUSER || targetRole == UserRole.SUPERADMIN) {
+            if (performingUser.getRole() != UserRole.SUPERADMIN) {
+                throw new RuntimeException("Unauthorized: Only SUPERADMIN can assign administrative roles");
+            }
+        }
+
+        // Prevent non-SUPERADMIN from modifying a SUPERADMIN user's role
+        if (targetUser.getRole() == UserRole.SUPERADMIN && performingUser.getRole() != UserRole.SUPERADMIN) {
+            throw new RuntimeException("Unauthorized: Cannot modify role of a SUPERADMIN user");
+        }
+
+        targetUser.setRole(targetRole);
+        User updatedUser = userRepository.save(targetUser);
+        log.info("[SERVICE] User {} role updated to {} by {}", targetUser.getUsername(), targetRole,
+                performingUser.getUsername());
         return convertToDTO(updatedUser);
     }
 
-    public void deleteUser(Long id) {
+    public void deleteUser(User performingUser, Long id) {
         User user = userRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("User not found"));
+
+        // Prevent non-SUPERADMIN from deleting a SUPERADMIN user
+        if (user.getRole() == UserRole.SUPERADMIN && performingUser.getRole() != UserRole.SUPERADMIN) {
+            throw new RuntimeException("Unauthorized: Cannot delete a SUPERADMIN user");
+        }
+
+        log.info("[SERVICE] Deleting user id: {} by {}", id, performingUser.getUsername());
         userRepository.delete(user);
     }
 
@@ -110,13 +136,21 @@ public class UserService {
             user.setLastName(request.getLastName());
         if (request.getBio() != null)
             user.setBio(request.getBio());
+        if (request.getEmail() != null) {
+            // Check if email is already taken by another user
+            if (!user.getEmail().equals(request.getEmail()) && userRepository.existsByEmail(request.getEmail())) {
+                throw new RuntimeException("Email is already registered");
+            }
+            user.setEmail(request.getEmail());
+        }
 
         if (request.getProfileImage() != null) {
             if (request.getProfileImage().startsWith("http")) {
                 try {
                     user.setProfileImage(imageService.downloadImage(request.getProfileImage(), "avatar"));
                 } catch (Exception e) {
-                    System.err.println("Warning: Failed to download avatar image: " + e.getMessage());
+                    log.warn("[EXTERNAL] Failed to download avatar image: {}. Falling back to original URL.",
+                            e.getMessage());
                     user.setProfileImage(request.getProfileImage());
                 }
             } else {
@@ -132,6 +166,7 @@ public class UserService {
         UserDTO dto = modelMapper.map(user, UserDTO.class);
         dto.setRole(user.getRole().name());
         dto.setUserType(user.getUserType().name());
+        dto.setCreatedAt(user.getCreatedAt());
         return dto;
     }
 }

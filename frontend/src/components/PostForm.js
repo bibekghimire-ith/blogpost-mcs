@@ -192,14 +192,22 @@ const PostForm = ({ initialData, onSubmit, onCancel, isSubmitting }) => {
                     <Form.Group className="mb-4">
                         <Form.Label className="d-flex align-items-center gap-2"><FiImage /> Featured Image</Form.Label>
                         <div className="d-flex gap-2 mb-2">
-                            <Form.Control
-                                type="text"
-                                name="featuredImage"
-                                value={formData.featuredImage}
-                                onChange={handleChange}
-                                placeholder="https://example.com/image.jpg"
-                                className="flex-grow-1"
-                            />
+                            {formData.featuredImage && (formData.featuredImage.startsWith('uploads/') || formData.featuredImage.includes('/uploads/')) ? (
+                                <div className="flex-grow-1 d-flex align-items-center p-2 rounded border border-secondary bg-dark text-light">
+                                    <Badge bg="success" className="me-3 px-2 py-1"><FiImage className="me-1" /> Secure Local Upload</Badge>
+                                    <button
+                                        type="button"
+                                        className="btn btn-sm btn-outline-danger ms-auto"
+                                        onClick={() => setFormData(prev => ({ ...prev, featuredImage: '' }))}
+                                    >
+                                        Remove
+                                    </button>
+                                </div>
+                            ) : (
+                                <div className="flex-grow-1 p-2 border border-secondary rounded text-muted small bg-dark">
+                                    No featured image uploaded.
+                                </div>
+                            )}
                             <input
                                 type="file"
                                 ref={fileInputRef}
@@ -216,11 +224,15 @@ const PostForm = ({ initialData, onSubmit, onCancel, isSubmitting }) => {
                                 {uploadingImage ? <Spinner animation="border" size="sm" /> : 'Upload File'}
                             </Button>
                         </div>
-                        <Form.Text className="text-muted">Provide an image URL or upload a file directly from your device.</Form.Text>
+                        <Form.Text className="text-muted">Upload a featured image from your device.</Form.Text>
 
                         {formData.featuredImage && (
                             <div className="mt-3 rounded overflow-hidden shadow-sm" style={{ height: '200px', width: '100%', maxWidth: '400px' }}>
-                                <img src={formData.featuredImage} alt="Featured Preview" className="w-100 h-100 object-fit-cover" />
+                                <img
+                                    src={formData.featuredImage.startsWith('http') ? formData.featuredImage : `http://localhost:8085/${formData.featuredImage}`}
+                                    alt="Featured Preview"
+                                    className="w-100 h-100 object-fit-cover"
+                                />
                             </div>
                         )}
                     </Form.Group>
@@ -252,7 +264,11 @@ const PostForm = ({ initialData, onSubmit, onCancel, isSubmitting }) => {
                                 {formData.additionalImages.map((url, index) => (
                                     <div key={index} className="position-relative border rounded p-1 shadow-sm" style={{ width: '150px' }}>
                                         <div className="rounded overflow-hidden" style={{ height: '100px' }}>
-                                            <img src={url} alt={`Additional ${index + 1}`} className="w-100 h-100 object-fit-cover" />
+                                            <img
+                                                src={url.startsWith('http') ? url : `http://localhost:8085/${url}`}
+                                                alt={`Additional ${index + 1}`}
+                                                className="w-100 h-100 object-fit-cover"
+                                            />
                                         </div>
                                         <div className="mt-2 mb-1 text-center">
                                             <Button

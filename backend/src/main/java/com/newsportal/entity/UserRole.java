@@ -5,5 +5,6 @@ public enum UserRole {
     WRITER,
     EDITOR,
     ADMIN,
-    SUPERUSER
+    SUPERUSER,
+    SUPERADMIN
 }

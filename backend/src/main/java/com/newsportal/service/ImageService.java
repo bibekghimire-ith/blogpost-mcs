@@ -1,5 +1,6 @@
 package com.newsportal.service;
 
+import lombok.extern.slf4j.Slf4j;
 import org.imgscalr.Scalr;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
@@ -19,6 +20,7 @@ import java.net.HttpURLConnection;
 import java.io.InputStream;
 import java.io.ByteArrayInputStream;
 
+@Slf4j
 @Service
 public class ImageService {
 
@@ -112,6 +114,7 @@ public class ImageService {
             throw new IOException("Too many redirects");
         }
 
+        log.debug("[EXTERNAL] Initiating download from: {}", imageUrl);
         URL url = new URL(imageUrl);
         HttpURLConnection connection = (HttpURLConnection) url.openConnection();
 
@@ -131,6 +134,7 @@ public class ImageService {
 
             String newUrl = connection.getHeaderField("Location");
             if (newUrl != null) {
+                log.debug("[EXTERNAL] Following redirect: {} -> {}", imageUrl, newUrl);
                 return downloadImageWithRedirects(newUrl, type, redirectCount + 1);
             }
         }
@@ -140,6 +144,7 @@ public class ImageService {
         }
 
         String contentType = connection.getContentType();
+        log.info("[EXTERNAL] Response: code={}, contentType={}", responseCode, contentType);
         if (contentType == null
                 || (!contentType.startsWith("image/") && !contentType.startsWith("application/octet-stream"))) {
             throw new IOException("URL does not point to a valid image format. Content-Type: " + contentType);

@@ -1,12 +1,16 @@
 import React, { useState, useEffect } from 'react';
 import { Table, Button, Spinner, Alert, Form, InputGroup, Card } from 'react-bootstrap';
-import { FiFolderPlus, FiTrash2 } from 'react-icons/fi';
+import { FiFolderPlus, FiTrash2, FiEdit2 } from 'react-icons/fi';
 import { categoriesAPI } from '../../services/api';
 
 const ManageCategories = () => {
     const [categories, setCategories] = useState([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(null);
+
+    const [editingCategory, setEditingCategory] = useState(null);
+    const [editName, setEditName] = useState('');
+    const [editDesc, setEditDesc] = useState('');
 
     const [newCategoryName, setNewCategoryName] = useState('');
     const [newCategoryDesc, setNewCategoryDesc] = useState('');
@@ -50,6 +54,37 @@ const ManageCategories = () => {
         }
     };
 
+    const handleDelete = async (id) => {
+        if (!window.confirm('Are you sure you want to delete this category? All associated posts and subcategories must be removed first.')) return;
+
+        try {
+            await categoriesAPI.deleteCategory(id);
+            fetchCategories();
+        } catch (err) {
+            alert(err.response?.data || 'Failed to delete category.');
+        }
+    };
+
+    const handleEdit = (cat) => {
+        setEditingCategory(cat);
+        setEditName(cat.name);
+        setEditDesc(cat.description || '');
+    };
+
+    const handleUpdate = async (e) => {
+        e.preventDefault();
+        try {
+            await categoriesAPI.updateCategory(editingCategory.id, {
+                name: editName,
+                description: editDesc
+            });
+            setEditingCategory(null);
+            fetchCategories();
+        } catch (err) {
+            alert('Failed to update category.');
+        }
+    };
+
     if (loading && categories.length === 0) return <div className="text-center py-5"><Spinner animation="border" variant="primary" /></div>;
 
     return (
@@ -67,15 +102,15 @@ const ManageCategories = () => {
                 <div className="col-md-4">
                     <Card className="bg-surface border-secondary shadow-sm">
                         <Card.Body className="p-4">
-                            <h5 className="text-white mb-4">Add New Category</h5>
-                            <Form onSubmit={handleCreate}>
+                            <h5 className="text-white mb-4">{editingCategory ? 'Edit Category' : 'Add New Category'}</h5>
+                            <Form onSubmit={editingCategory ? handleUpdate : handleCreate}>
                                 <Form.Group className="mb-3">
                                     <Form.Label className="text-muted small">Name</Form.Label>
                                     <Form.Control
                                         type="text"
                                         placeholder="e.g. Technology"
-                                        value={newCategoryName}
-                                        onChange={(e) => setNewCategoryName(e.target.value)}
+                                        value={editingCategory ? editName : newCategoryName}
+                                        onChange={(e) => editingCategory ? setEditName(e.target.value) : setNewCategoryName(e.target.value)}
                                         required
                                         className="bg-dark text-white border-secondary"
                                     />
@@ -86,14 +121,21 @@ const ManageCategories = () => {
                                         as="textarea"
                                         rows={3}
                                         placeholder="Brief description..."
-                                        value={newCategoryDesc}
-                                        onChange={(e) => setNewCategoryDesc(e.target.value)}
+                                        value={editingCategory ? editDesc : newCategoryDesc}
+                                        onChange={(e) => editingCategory ? setEditDesc(e.target.value) : setNewCategoryDesc(e.target.value)}
                                         className="bg-dark text-white border-secondary"
                                     />
                                 </Form.Group>
-                                <Button variant="primary" type="submit" disabled={creating} className="w-100 rounded-pill fw-bold">
-                                    {creating ? <Spinner size="sm" /> : 'Create Category'}
-                                </Button>
+                                <div className="d-flex gap-2">
+                                    {editingCategory && (
+                                        <Button variant="outline-secondary" onClick={() => setEditingCategory(null)} className="w-50 rounded-pill fw-bold">
+                                            Cancel
+                                        </Button>
+                                    )}
+                                    <Button variant="primary" type="submit" disabled={creating} className={`${editingCategory ? 'w-50' : 'w-100'} rounded-pill fw-bold`}>
+                                        {creating ? <Spinner size="sm" /> : (editingCategory ? 'Update' : 'Create Category')}
+                                    </Button>
+                                </div>
                             </Form>
                         </Card.Body>
                     </Card>
@@ -110,6 +152,7 @@ const ManageCategories = () => {
                                         <th className="py-3 px-4">Name</th>
                                         <th className="py-3">Slug</th>
                                         <th className="py-3">Description</th>
+                                        <th className="py-3 text-end px-4">Actions</th>
                                     </tr>
                                 </thead>
                                 <tbody>
@@ -119,6 +162,16 @@ const ManageCategories = () => {
                                             <td className="py-3 text-muted"><code>{cat.slug}</code></td>
                                             <td className="py-3 text-muted small text-truncate" style={{ maxWidth: '200px' }}>
                                                 {cat.description || '-'}
+                                            </td>
+                                            <td className="py-3 text-end px-4">
+                                                <div className="d-flex justify-content-end gap-2">
+                                                    <Button variant="outline-primary" size="sm" className="rounded-circle p-2 d-flex align-items-center justify-content-center" style={{ width: 32, height: 32 }} onClick={() => handleEdit(cat)}>
+                                                        <FiEdit2 size={14} />
+                                                    </Button>
+                                                    <Button variant="outline-danger" size="sm" className="rounded-circle p-2 d-flex align-items-center justify-content-center" style={{ width: 32, height: 32 }} onClick={() => handleDelete(cat.id)}>
+                                                        <FiTrash2 size={14} />
+                                                    </Button>
+                                                </div>
                                             </td>
                                         </tr>
                                     ))}

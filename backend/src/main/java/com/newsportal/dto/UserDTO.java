@@ -17,4 +17,5 @@ public class UserDTO {
     private String role;
     private String userType;
     private Boolean isActive;
+    private java.time.LocalDateTime createdAt;
 }
