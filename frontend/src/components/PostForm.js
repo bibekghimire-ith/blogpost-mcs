@@ -4,6 +4,7 @@ import { FiSave, FiX, FiImage, FiEdit2, FiEye } from 'react-icons/fi';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { categoriesAPI, postsAPI } from '../services/api';
+import { resolveMediaUrl } from '../utils/media';
 
 const PostForm = ({ initialData, onSubmit, onCancel, isSubmitting }) => {
     const [formData, setFormData] = useState({
@@ -26,6 +27,29 @@ const PostForm = ({ initialData, onSubmit, onCancel, isSubmitting }) => {
     const [uploadingAdditionalImages, setUploadingAdditionalImages] = useState(false);
     const fileInputRef = useRef(null);
     const additionalFileInputRef = useRef(null);
+    const contentInputRef = useRef(null);
+
+    const insertMarkdown = (snippet, wrapSelection = false) => {
+        const textarea = contentInputRef.current;
+        if (!textarea) {
+            setFormData(prev => ({ ...prev, content: `${prev.content || ''}${snippet}` }));
+            return;
+        }
+
+        const start = textarea.selectionStart;
+        const end = textarea.selectionEnd;
+        const current = formData.content || '';
+        const selected = current.slice(start, end);
+        const insertText = wrapSelection ? `${snippet}${selected}${snippet}` : snippet;
+        const next = `${current.slice(0, start)}${insertText}${current.slice(end)}`;
+        setFormData(prev => ({ ...prev, content: next }));
+
+        setTimeout(() => {
+            textarea.focus();
+            const cursor = start + insertText.length;
+            textarea.setSelectionRange(cursor, cursor);
+        }, 0);
+    };
 
     useEffect(() => {
         const fetchCategories = async () => {
@@ -41,14 +65,13 @@ const PostForm = ({ initialData, onSubmit, onCancel, isSubmitting }) => {
         fetchCategories();
     }, []);
 
+    // Drag-and-drop upload for featured image
     const handleImageUpload = async (e) => {
-        const file = e.target.files[0];
+        const file = e.target.files ? e.target.files[0] : e.dataTransfer.files[0];
         if (!file) return;
-
         setUploadingImage(true);
         const imgData = new FormData();
         imgData.append('file', file);
-
         try {
             const res = await postsAPI.uploadPostImage(imgData);
             const url = typeof res.data === 'string' ? res.data : res.data.url;
@@ -58,17 +81,16 @@ const PostForm = ({ initialData, onSubmit, onCancel, isSubmitting }) => {
             alert('Failed to upload image. Please try again.');
         } finally {
             setUploadingImage(false);
-            e.target.value = null;
+            if (e.target.value !== undefined) e.target.value = null;
         }
     };
 
+    // Drag-and-drop upload for additional images
     const handleAdditionalImageUpload = async (e) => {
-        const files = Array.from(e.target.files);
+        const files = Array.from(e.target.files ? e.target.files : e.dataTransfer.files);
         if (files.length === 0) return;
-
         setUploadingAdditionalImages(true);
         const uploadedUrls = [];
-
         for (const file of files) {
             const imgData = new FormData();
             imgData.append('file', file);
@@ -81,16 +103,14 @@ const PostForm = ({ initialData, onSubmit, onCancel, isSubmitting }) => {
                 alert(`Failed to upload ${file.name}.`);
             }
         }
-
         if (uploadedUrls.length > 0) {
             setFormData(prev => ({
                 ...prev,
                 additionalImages: [...(prev.additionalImages || []), ...uploadedUrls]
             }));
         }
-
         setUploadingAdditionalImages(false);
-        e.target.value = null;
+        if (e.target.value !== undefined) e.target.value = null;
     };
 
     const removeAdditionalImage = (indexToRemove) => {
@@ -191,9 +211,9 @@ const PostForm = ({ initialData, onSubmit, onCancel, isSubmitting }) => {
 
                     <Form.Group className="mb-4">
                         <Form.Label className="d-flex align-items-center gap-2"><FiImage /> Featured Image</Form.Label>
-                        <div className="d-flex gap-2 mb-2">
+                        <div className="d-flex gap-2 mb-2" onDrop={handleImageUpload} onDragOver={e => e.preventDefault()} style={{ border: '2px dashed #6c757d', borderRadius: 8, padding: 8 }}>
                             {formData.featuredImage && (formData.featuredImage.startsWith('uploads/') || formData.featuredImage.includes('/uploads/')) ? (
-                                <div className="flex-grow-1 d-flex align-items-center p-2 rounded border border-secondary bg-dark text-light">
+                                <div className="flex-grow-1 d-flex align-items-center p-2 rounded border border-secondary" style={{ background: 'var(--bg-surface)', color: 'var(--text-primary)' }}>
                                     <Badge bg="success" className="me-3 px-2 py-1"><FiImage className="me-1" /> Secure Local Upload</Badge>
                                     <button
                                         type="button"
@@ -204,8 +224,8 @@ const PostForm = ({ initialData, onSubmit, onCancel, isSubmitting }) => {
                                     </button>
                                 </div>
                             ) : (
-                                <div className="flex-grow-1 p-2 border border-secondary rounded text-muted small bg-dark">
-                                    No featured image uploaded.
+                                <div className="flex-grow-1 p-2 border border-secondary rounded text-muted small" style={{ background: 'var(--bg-surface)' }}>
+                                    Drag & drop or click to upload.
                                 </div>
                             )}
                             <input
@@ -224,12 +244,20 @@ const PostForm = ({ initialData, onSubmit, onCancel, isSubmitting }) => {
                                 {uploadingImage ? <Spinner animation="border" size="sm" /> : 'Upload File'}
                             </Button>
                         </div>
-                        <Form.Text className="text-muted">Upload a featured image from your device.</Form.Text>
+                        <Form.Text className="text-muted">Upload a featured image. Larger files are resized and optimized on the server. Alt text for accessibility:</Form.Text>
+                        <Form.Control
+                            type="text"
+                            name="featuredImageAlt"
+                            value={formData.featuredImageAlt || ''}
+                            onChange={e => setFormData(prev => ({ ...prev, featuredImageAlt: e.target.value }))}
+                            placeholder="Describe the image (for screen readers)"
+                            className="mt-2"
+                        />
 
                         {formData.featuredImage && (
                             <div className="mt-3 rounded overflow-hidden shadow-sm" style={{ height: '200px', width: '100%', maxWidth: '400px' }}>
                                 <img
-                                    src={formData.featuredImage.startsWith('http') ? formData.featuredImage : `http://localhost:8085/${formData.featuredImage}`}
+                                    src={resolveMediaUrl(formData.featuredImage)}
                                     alt="Featured Preview"
                                     className="w-100 h-100 object-fit-cover"
                                 />
@@ -239,7 +267,7 @@ const PostForm = ({ initialData, onSubmit, onCancel, isSubmitting }) => {
 
                     <Form.Group className="mb-4">
                         <Form.Label className="d-flex align-items-center gap-2"><FiImage /> Additional Images</Form.Label>
-                        <div className="d-flex gap-2 mb-2">
+                        <div className="d-flex gap-2 mb-2" onDrop={handleAdditionalImageUpload} onDragOver={e => e.preventDefault()} style={{ border: '2px dashed #6c757d', borderRadius: 8, padding: 8 }}>
                             <input
                                 type="file"
                                 ref={additionalFileInputRef}
@@ -257,7 +285,7 @@ const PostForm = ({ initialData, onSubmit, onCancel, isSubmitting }) => {
                                 {uploadingAdditionalImages ? <Spinner animation="border" size="sm" /> : 'Upload Additional Images'}
                             </Button>
                         </div>
-                        <Form.Text className="text-muted">Upload multiple images to include in your post content. You can copy their URLs to embed them in markdown.</Form.Text>
+                        <Form.Text className="text-muted">Upload multiple images. Large files are resized and optimized on the server. You can copy their URLs to embed them in markdown.</Form.Text>
 
                         {formData.additionalImages && formData.additionalImages.length > 0 && (
                             <div className="d-flex flex-wrap gap-3 mt-3">
@@ -265,18 +293,30 @@ const PostForm = ({ initialData, onSubmit, onCancel, isSubmitting }) => {
                                     <div key={index} className="position-relative border rounded p-1 shadow-sm" style={{ width: '150px' }}>
                                         <div className="rounded overflow-hidden" style={{ height: '100px' }}>
                                             <img
-                                                src={url.startsWith('http') ? url : `http://localhost:8085/${url}`}
-                                                alt={`Additional ${index + 1}`}
+                                                src={resolveMediaUrl(url)}
+                                                alt={formData.additionalImagesAlt && formData.additionalImagesAlt[index] ? formData.additionalImagesAlt[index] : `Additional ${index + 1}`}
                                                 className="w-100 h-100 object-fit-cover"
                                             />
                                         </div>
+                                        <Form.Control
+                                            type="text"
+                                            size="sm"
+                                            className="mt-1 mb-1"
+                                            placeholder="Alt text for accessibility"
+                                            value={formData.additionalImagesAlt && formData.additionalImagesAlt[index] ? formData.additionalImagesAlt[index] : ''}
+                                            onChange={e => {
+                                                const altArr = [...(formData.additionalImagesAlt || [])];
+                                                altArr[index] = e.target.value;
+                                                setFormData(prev => ({ ...prev, additionalImagesAlt: altArr }));
+                                            }}
+                                        />
                                         <div className="mt-2 mb-1 text-center">
                                             <Button
                                                 variant="outline-secondary"
                                                 size="sm"
                                                 className="w-100 d-flex justify-content-center align-items-center"
                                                 onClick={() => {
-                                                    navigator.clipboard.writeText(`![Image](${url})`);
+                                                    navigator.clipboard.writeText(`![${formData.additionalImagesAlt && formData.additionalImagesAlt[index] ? formData.additionalImagesAlt[index] : 'Image'}](${url})`);
                                                     alert('Markdown copied to clipboard!');
                                                 }}
                                                 title="Copy Markdown"
@@ -305,6 +345,31 @@ const PostForm = ({ initialData, onSubmit, onCancel, isSubmitting }) => {
                             <Form.Label className="mb-0">Post Content</Form.Label>
                             <Badge bg="secondary" className="fw-normal">Markdown Supported</Badge>
                         </div>
+                        <Form.Text className="text-muted d-block mb-2">
+                            Quick help: use markdown for headings, formatting, links, and images. HTML tags like &lt;br&gt; and &lt;hr&gt; are not supported.
+                        </Form.Text>
+
+                        <div className="d-flex flex-wrap gap-2 mb-3">
+                            <Button variant="outline-secondary" size="sm" onClick={() => insertMarkdown('**bold**')} type="button">Bold</Button>
+                            <Button variant="outline-secondary" size="sm" onClick={() => insertMarkdown('*italic*')} type="button">Italic</Button>
+                            <Button variant="outline-secondary" size="sm" onClick={() => insertMarkdown('\n## Heading\n')} type="button">Heading</Button>
+                            <Button variant="outline-secondary" size="sm" onClick={() => insertMarkdown('\n---\n')} type="button">Divider</Button>
+                            <Button variant="outline-secondary" size="sm" onClick={() => insertMarkdown('[link text](https://example.com)')} type="button">Link</Button>
+                            <Button variant="outline-secondary" size="sm" onClick={() => insertMarkdown('![alt text](image-url)')} type="button">Image</Button>
+                        </div>
+
+                        <details className="mb-3" style={{ color: 'var(--text-secondary)' }}>
+                            <summary style={{ cursor: 'pointer', fontWeight: 600 }}>Markdown Cheat Sheet</summary>
+                            <div className="mt-2" style={{ fontSize: '0.9rem' }}>
+                                <div><code># Heading 1</code></div>
+                                <div><code>## Heading 2</code></div>
+                                <div><code>**bold**</code>, <code>*italic*</code></div>
+                                <div><code>- list item</code></div>
+                                <div><code>[link](url)</code></div>
+                                <div><code>![alt text](url)</code></div>
+                                <div><code>---</code> for horizontal rule</div>
+                            </div>
+                        </details>
 
                         <div className="d-flex border-bottom border-secondary mb-3">
                             <button
@@ -334,12 +399,14 @@ const PostForm = ({ initialData, onSubmit, onCancel, isSubmitting }) => {
                                 onChange={handleChange}
                                 placeholder="# Heading 1&#10;&#10;Write your post content here using markdown..."
                                 required
-                                className="font-monospace bg-dark text-light border-secondary"
+                                ref={contentInputRef}
+                                className="font-monospace bg-surface border-secondary"
+                                style={{ color: 'var(--text-primary)' }}
                             />
                         ) : (
                             <div
-                                className="bg-dark text-light p-3 border border-secondary rounded font-monospace overflow-auto"
-                                style={{ minHeight: '380px', maxHeight: '600px' }}
+                                className="bg-surface p-3 border border-secondary rounded font-monospace overflow-auto"
+                                style={{ color: 'var(--text-primary)', minHeight: '380px', maxHeight: '600px' }}
                             >
                                 {formData.content ? (
                                     <ReactMarkdown remarkPlugins={[remarkGfm]}>

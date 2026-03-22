@@ -15,6 +15,8 @@ export const AuthProvider = ({ children }) => {
     const token = localStorage.getItem('accessToken');
     if (token) {
       loadUserProfile();
+    } else {
+      setLoading(false);
     }
   }, []);
 

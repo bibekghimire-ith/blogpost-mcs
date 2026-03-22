@@ -1,16 +1,17 @@
 import React, { useEffect, useState } from 'react';
 import { Spinner } from 'react-bootstrap';
 import { Link } from 'react-router-dom';
-import { postsAPI, categoriesAPI } from '../services/api';
+import { postsAPI } from '../services/api';
 import { formatDistanceToNow } from 'date-fns';
 import { FiEye, FiHeart, FiMessageCircle, FiChevronLeft, FiChevronRight, FiGrid, FiList } from 'react-icons/fi';
 import CategoryNav from '../components/CategoryNav';
+import { resolveMediaUrl } from '../utils/media';
 
 const PostsList = () => {
   const [posts, setPosts] = useState([]);
   const [page, setPage] = useState(0);
   const [totalPages, setTotalPages] = useState(0);
-  const [selectedCategory, setSelectedCategory] = useState('');
+  const [selectedCategory] = useState('');
   const [loading, setLoading] = useState(true);
   const [viewMode, setViewMode] = useState('list'); // 'list' or 'grid'
 
@@ -72,7 +73,7 @@ const PostsList = () => {
             <Link key={post.id} to={`/posts/${post.slug}`} style={{ textDecoration: 'none' }}>
               <div className="bf-article-card">
                 {post.featuredImage && (
-                  <img src={post.featuredImage.startsWith('http') ? post.featuredImage : `http://localhost:8085/${post.featuredImage}`} alt={post.title} className="bf-article-card-img" />
+                  <img src={resolveMediaUrl(post.featuredImage)} alt={post.title} className="bf-article-card-img" />
                 )}
                 <div className="bf-article-card-body">
                   {post.category && (
@@ -107,11 +108,12 @@ const PostsList = () => {
               <div className="bf-card hover-scale" style={{ height: '100%' }}>
                 {post.featuredImage && (
                   <img
-                    src={post.featuredImage.startsWith('http') ? post.featuredImage : `http://localhost:8085/${post.featuredImage}`}
+                    src={resolveMediaUrl(post.featuredImage)}
                     alt={post.title}
                     style={{
                       width: '100%',
-                      height: '160px',
+                      aspectRatio: '16 / 9',
+                      height: 'auto',
                       objectFit: 'cover',
                       borderRadius: 'var(--radius-md)',
                       marginBottom: 'var(--space-md)'

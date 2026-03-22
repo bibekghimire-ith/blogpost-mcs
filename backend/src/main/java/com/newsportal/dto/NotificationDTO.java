@@ -14,6 +14,7 @@ public class NotificationDTO {
     private UserDTO actor;
     private NotificationType type;
     private Long postId;
+    private String postSlug;
     private String postTitle;
     private Long commentId;
     private String commentPreview;

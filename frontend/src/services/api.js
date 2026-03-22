@@ -20,6 +20,7 @@ export const postsAPI = {
   updatePost: (id, data) => apiClient.put(`/posts/${id}`, data),
   deletePost: (id) => apiClient.delete(`/posts/${id}`),
   archivePost: (id) => apiClient.put(`/posts/${id}/archive`),
+  unarchivePost: (id) => apiClient.put(`/posts/${id}/unarchive`),
   likePost: (postId) => apiClient.post(`/posts/${postId}/like`),
   unlikePost: (postId) => apiClient.post(`/posts/${postId}/unlike`),
 };
@@ -56,5 +57,29 @@ export const notificationsAPI = {
 export const usersAPI = {
   getCurrentProfile: () => apiClient.get('/users/profile'),
   updateProfile: (data) => apiClient.put('/users/profile', data),
+  changePassword: (data) => apiClient.put('/users/profile/password', data),
   uploadAvatar: (formData) => apiClient.post('/users/profile/avatar', formData, { headers: { 'Content-Type': 'multipart/form-data' } }),
+  getAllUsers: () => apiClient.get('/users'),
+  updateUserRole: (id, role) => apiClient.put(`/users/${id}/role?role=${role}`),
+  updateUserProfile: (id, data) => apiClient.put(`/users/${id}/profile`, data),
+  resetUserPassword: (id, data) => apiClient.put(`/users/${id}/password/reset`, data),
+  deleteUser: (id) => apiClient.delete(`/users/${id}`),
+};
+
+// Newsletter API
+export const newsletterAPI = {
+  subscribe: (email) => apiClient.post('/newsletter/subscribe', { email }),
+  unsubscribe: (email) => apiClient.post('/newsletter/unsubscribe', { email }),
+};
+
+// Admin Activity & Settings API
+export const adminAPI = {
+  getActivityLogs: (page = 0, size = 10) => apiClient.get(`/admin/activity-logs?page=${page}&size=${size}`),
+  getActivityLogsMe: (page = 0, size = 25, days = 30) => apiClient.get(`/admin/activity-logs/me?page=${page}&size=${size}&days=${days}`),
+  getSettings: () => apiClient.get('/admin/settings'),
+  updateSetting: (key, value) => apiClient.post('/admin/settings', { key, value }),
+};
+
+export const settingsAPI = {
+  getPublicSettings: () => apiClient.get('/settings/public'),
 };

@@ -2,7 +2,8 @@ import React, { useState, useEffect, useRef } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { usersAPI } from '../services/api';
 import { Spinner, Alert } from 'react-bootstrap';
-import { FiUser, FiSave, FiCamera } from 'react-icons/fi';
+import { FiUser, FiSave, FiCamera, FiX } from 'react-icons/fi';
+import { resolveMediaUrl } from '../utils/media';
 
 const Profile = () => {
     const { user, setUser } = useAuth();
@@ -16,6 +17,12 @@ const Profile = () => {
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
     const [message, setMessage] = useState({ type: '', text: '' });
+    const [passwordData, setPasswordData] = useState({
+        currentPassword: '',
+        newPassword: '',
+        confirmPassword: ''
+    });
+    const [changingPassword, setChangingPassword] = useState(false);
 
     // Avatar upload state
     const [uploadingAvatar, setUploadingAvatar] = useState(false);
@@ -68,20 +75,61 @@ const Profile = () => {
         fileInputRef.current.click();
     };
 
-    const handleAvatarChange = async (e) => {
-        const file = e.target.files[0];
-        if (!file) return;
+    const handlePasswordChangeInput = (e) => {
+        setPasswordData((prev) => ({
+            ...prev,
+            [e.target.name]: e.target.value
+        }));
+    };
 
+    const handleChangePassword = async (e) => {
+        e.preventDefault();
+        setMessage({ type: '', text: '' });
+
+        if (!passwordData.currentPassword || !passwordData.newPassword || !passwordData.confirmPassword) {
+            setMessage({ type: 'danger', text: 'Please fill all password fields.' });
+            return;
+        }
+
+        if (passwordData.newPassword.length < 8) {
+            setMessage({ type: 'danger', text: 'New password must be at least 8 characters.' });
+            return;
+        }
+
+        if (passwordData.newPassword !== passwordData.confirmPassword) {
+            setMessage({ type: 'danger', text: 'New password and confirm password do not match.' });
+            return;
+        }
+
+        try {
+            setChangingPassword(true);
+            await usersAPI.changePassword({
+                currentPassword: passwordData.currentPassword,
+                newPassword: passwordData.newPassword
+            });
+            setPasswordData({ currentPassword: '', newPassword: '', confirmPassword: '' });
+            setMessage({ type: 'success', text: 'Password changed successfully.' });
+        } catch (error) {
+            const apiError = typeof error.response?.data === 'string'
+                ? error.response.data
+                : (error.response?.data?.message || 'Failed to change password.');
+            setMessage({ type: 'danger', text: apiError });
+        } finally {
+            setChangingPassword(false);
+        }
+    };
+
+    // Drag-and-drop avatar upload
+    const handleAvatarChange = async (e) => {
+        const file = e.target.files ? e.target.files[0] : e.dataTransfer.files[0];
+        if (!file) return;
         setUploadingAvatar(true);
         const avatarData = new FormData();
         avatarData.append('file', file);
-
         try {
             const res = await usersAPI.uploadAvatar(avatarData);
             const newUrl = typeof res.data === 'string' ? res.data : (res.data.url || res.data.profileImage);
-
             setFormData(prev => ({ ...prev, profileImage: newUrl }));
-
             if (setUser) {
                 setUser({ ...user, profileImage: newUrl });
             }
@@ -91,7 +139,7 @@ const Profile = () => {
             setMessage({ type: 'danger', text: 'Failed to upload avatar.' });
         } finally {
             setUploadingAvatar(false);
-            e.target.value = null;
+            if (e.target.value !== undefined) e.target.value = null;
         }
     };
 
@@ -124,13 +172,15 @@ const Profile = () => {
                     <div className="bf-card text-center h-100 d-flex flex-column align-items-center justify-content-center">
                         <div className="mb-4 position-relative d-inline-block">
                             <div
+                                onDrop={handleAvatarChange}
+                                onDragOver={e => e.preventDefault()}
                                 style={{
                                     width: '180px',
                                     height: '180px',
                                     borderRadius: '50%',
                                     backgroundColor: 'var(--bg-surface-hover)',
                                     backgroundImage: formData.profileImage
-                                        ? `url(${formData.profileImage.startsWith('http') ? formData.profileImage : `http://localhost:8085/${formData.profileImage}`})`
+                                        ? `url(${resolveMediaUrl(formData.profileImage)}${formData.profileImage.includes('?') ? '' : `?t=${new Date().getTime()}`})`
                                         : 'none',
                                     backgroundSize: 'cover',
                                     backgroundPosition: 'center',
@@ -140,8 +190,10 @@ const Profile = () => {
                                     justifyContent: 'center',
                                     fontSize: formData.profileImage ? '0' : '4rem',
                                     color: 'var(--text-muted)',
-                                    boxShadow: 'var(--shadow-md)'
+                                    boxShadow: 'var(--shadow-md)',
+                                    cursor: 'pointer'
                                 }}
+                                title="Drag & drop to upload avatar"
                             >
                                 {!formData.profileImage && user?.username?.charAt(0).toUpperCase()}
                             </div>
@@ -151,6 +203,30 @@ const Profile = () => {
                                 onClick={handleAvatarClick}
                                 disabled={uploadingAvatar}
                                 className="btn btn-primary rounded-circle shadow position-absolute"
+                                style={{
+                                    bottom: '10px',
+                                    right: '60px',
+                                    width: '45px',
+                                    height: '45px',
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'center',
+                                    padding: 0,
+                                    border: '3px solid var(--bg-surface)',
+                                    zIndex: 2
+                                }}
+                                title="Upload avatar"
+                            >
+                                {uploadingAvatar ? <Spinner animation="border" size="sm" /> : <FiCamera size={18} />}
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    setFormData(prev => ({ ...prev, profileImage: '' }));
+                                    if (setUser) setUser({ ...user, profileImage: '' });
+                                    setMessage({ type: 'info', text: 'Avatar removed.' });
+                                }}
+                                className="btn btn-outline-danger rounded-circle shadow position-absolute"
                                 style={{
                                     bottom: '10px',
                                     right: '10px',
@@ -163,8 +239,10 @@ const Profile = () => {
                                     border: '3px solid var(--bg-surface)',
                                     zIndex: 2
                                 }}
+                                title="Remove avatar"
+                                disabled={uploadingAvatar || !formData.profileImage}
                             >
-                                {uploadingAvatar ? <Spinner animation="border" size="sm" /> : <FiCamera size={18} />}
+                                <FiX size={18} />
                             </button>
                             <input
                                 type="file"
@@ -181,7 +259,7 @@ const Profile = () => {
                             </div>
                         )}
                         <span className="badge bg-primary px-3 py-2 mt-1 rounded-pill" style={{ letterSpacing: '0.5px' }}>
-                            {user?.role === 'ROLE_SUPERUSER' ? 'Admin' : user?.role === 'ROLE_ADMIN' ? 'Admin' : user?.role?.replace('ROLE_', '') || 'User'}
+                            {user?.role === 'ROLE_SUPERADMIN' ? 'Superadmin' : user?.role === 'ROLE_ADMIN' ? 'Admin' : user?.role?.replace('ROLE_', '') || 'User'}
                         </span>
                     </div>
                 </div>
@@ -221,23 +299,7 @@ const Profile = () => {
                                 <div className="form-text mt-1" style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>We'll use this for your account notifications and security.</div>
                             </div>
 
-                            <div className="mb-4">
-                                <label className="form-label fw-semibold" style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>Profile Image</label>
-                                {formData.profileImage && (formData.profileImage.startsWith('uploads/') || formData.profileImage.includes('/uploads/')) ? (
-                                    <div className="d-flex align-items-center p-2 rounded" style={{ backgroundColor: 'var(--bg-input)', border: '1px solid var(--border-color)' }}>
-                                        <span className="badge bg-success me-3 px-3 py-2"><FiCamera className="me-1" /> Secure Local Upload</span>
-                                        <button
-                                            type="button"
-                                            className="btn btn-sm btn-outline-danger ms-auto"
-                                            onClick={() => setFormData(prev => ({ ...prev, profileImage: '' }))}
-                                        >
-                                            Remove
-                                        </button>
-                                    </div>
-                                ) : (
-                                    <div className="text-muted small">No image uploaded. Use the camera icon on your avatar to upload one.</div>
-                                )}
-                            </div>
+                            {/* Removed redundant Profile Image field as per request */}
 
                             <div className="mb-4">
                                 <label className="form-label fw-semibold" style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>Bio</label>
@@ -270,6 +332,55 @@ const Profile = () => {
                                             Save Changes
                                         </>
                                     )}
+                                </button>
+                            </div>
+                        </form>
+
+                        <form onSubmit={handleChangePassword} className="mt-5 pt-4" style={{ borderTop: '1px solid var(--border-color)' }}>
+                            <h5 className="mb-4 fw-bold" style={{ color: 'var(--text-primary)' }}>Security</h5>
+                            <div className="row g-3">
+                                <div className="col-md-4">
+                                    <label className="form-label fw-semibold" style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>Current Password</label>
+                                    <input
+                                        type="password"
+                                        name="currentPassword"
+                                        value={passwordData.currentPassword}
+                                        onChange={handlePasswordChangeInput}
+                                        className="form-control"
+                                        style={{ backgroundColor: 'var(--bg-input)', color: 'var(--text-primary)', borderColor: 'var(--border-color)' }}
+                                    />
+                                </div>
+                                <div className="col-md-4">
+                                    <label className="form-label fw-semibold" style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>New Password</label>
+                                    <input
+                                        type="password"
+                                        name="newPassword"
+                                        value={passwordData.newPassword}
+                                        onChange={handlePasswordChangeInput}
+                                        className="form-control"
+                                        style={{ backgroundColor: 'var(--bg-input)', color: 'var(--text-primary)', borderColor: 'var(--border-color)' }}
+                                    />
+                                </div>
+                                <div className="col-md-4">
+                                    <label className="form-label fw-semibold" style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>Confirm Password</label>
+                                    <input
+                                        type="password"
+                                        name="confirmPassword"
+                                        value={passwordData.confirmPassword}
+                                        onChange={handlePasswordChangeInput}
+                                        className="form-control"
+                                        style={{ backgroundColor: 'var(--bg-input)', color: 'var(--text-primary)', borderColor: 'var(--border-color)' }}
+                                    />
+                                </div>
+                            </div>
+                            <div className="d-flex justify-content-end mt-4">
+                                <button
+                                    type="submit"
+                                    className="btn btn-outline-primary px-4 py-2 fw-bold"
+                                    disabled={changingPassword}
+                                    style={{ borderRadius: 'var(--radius-full)' }}
+                                >
+                                    {changingPassword ? 'Updating...' : 'Change Password'}
                                 </button>
                             </div>
                         </form>

@@ -19,6 +19,7 @@ public class CategoryController {
     private CategoryService categoryService;
 
     @PostMapping
+    @PreAuthorize("hasAnyRole('ADMIN', 'SUPERADMIN')")
     public ResponseEntity<CategoryDTO> createCategory(@RequestBody CategoryDTO request) {
         try {
             CategoryDTO category = categoryService.createCategory(request);
@@ -49,6 +50,7 @@ public class CategoryController {
     }
 
     @PostMapping("/{categoryId}/subcategories")
+    @PreAuthorize("hasAnyRole('ADMIN', 'SUPERADMIN')")
     public ResponseEntity<SubcategoryDTO> createSubcategory(
             @PathVariable Long categoryId,
             @RequestBody SubcategoryDTO request) {
@@ -71,7 +73,7 @@ public class CategoryController {
     }
 
     @PutMapping("/{id}")
-    @PreAuthorize("hasAnyRole('ADMIN', 'SUPERUSER', 'SUPERADMIN')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'SUPERADMIN')")
     public ResponseEntity<CategoryDTO> updateCategory(@PathVariable Long id, @RequestBody CategoryDTO request) {
         try {
             CategoryDTO category = categoryService.updateCategory(id, request);
@@ -82,7 +84,7 @@ public class CategoryController {
     }
 
     @DeleteMapping("/{id}")
-    @PreAuthorize("hasAnyRole('ADMIN', 'SUPERUSER', 'SUPERADMIN')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'SUPERADMIN')")
     public ResponseEntity<?> deleteCategory(@PathVariable Long id) {
         try {
             categoryService.deleteCategory(id);

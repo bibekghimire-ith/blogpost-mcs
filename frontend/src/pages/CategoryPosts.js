@@ -4,6 +4,7 @@ import { Spinner } from 'react-bootstrap';
 import { formatDistanceToNow } from 'date-fns';
 import { postsAPI, categoriesAPI } from '../services/api';
 import CategoryNav from '../components/CategoryNav';
+import { resolveMediaUrl } from '../utils/media';
 
 const CategoryPosts = () => {
     const { slug } = useParams();
@@ -66,10 +67,10 @@ const CategoryPosts = () => {
                         <Link to={`/posts/${post.slug}`} className="text-decoration-none">
                             <div className="bf-card h-100 d-flex flex-column p-0 overflow-hidden">
                                 <img
-                                    src={post.featuredImage?.startsWith('http') ? post.featuredImage : `http://localhost:8085/${post.featuredImage}`}
+                                    src={resolveMediaUrl(post.featuredImage)}
                                     alt={post.title}
                                     className="w-100"
-                                    style={{ height: '200px', objectFit: 'cover' }}
+                                    style={{ aspectRatio: '16 / 9', height: 'auto', objectFit: 'cover' }}
                                     onError={(e) => { e.target.src = 'https://via.placeholder.com/400x200?text=No+Image'; }}
                                 />
                                 <div className="p-3 d-flex flex-column flex-grow-1">

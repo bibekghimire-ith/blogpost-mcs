@@ -572,6 +572,20 @@ a:hover {
   margin: 0 auto;
 }
 
+@media (max-width: 1024px) {
+  .bf-hero {
+    padding: var(--space-xl) var(--space-md);
+  }
+
+  .bf-hero h1 {
+    font-size: 2rem;
+  }
+
+  .bf-hero p {
+    font-size: 1rem;
+  }
+}
+
 @media (max-width: 640px) {
   .bf-hero {
     padding: var(--space-xl) var(--space-md);
@@ -1152,6 +1166,21 @@ tr:hover td {
 
 .table {
   color: var(--text-primary) !important;
+  --bs-table-bg: var(--bg-surface) !important;
+  --bs-table-color: var(--text-primary) !important;
+  --bs-table-border-color: var(--border-color) !important;
+  --bs-table-striped-bg: var(--bg-surface-hover) !important;
+  --bs-table-striped-color: var(--text-primary) !important;
+  --bs-table-active-bg: var(--bg-surface-hover) !important;
+  --bs-table-active-color: var(--text-primary) !important;
+  --bs-table-hover-bg: var(--bg-surface-hover) !important;
+  --bs-table-hover-color: var(--text-primary) !important;
+}
+
+.table > :not(caption) > * > * {
+  background-color: var(--bg-surface) !important;
+  color: var(--text-primary) !important;
+  border-bottom-color: var(--border-color) !important;
 }
 
 .dropdown-menu {

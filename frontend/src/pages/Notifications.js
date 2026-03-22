@@ -46,11 +46,20 @@ const Notifications = () => {
         return <div className="text-center mt-5"><Spinner animation="border" variant="warning" /></div>;
     }
 
+    const renderNotificationText = (type) => {
+        if (type === 'POST_UPVOTE' || type === 'POST_LIKE') return 'liked your post';
+        if (type === 'COMMENT_UPVOTE') return 'liked your comment';
+        if (type === 'COMMENT_REPLY') return 'replied to your comment';
+        if (type === 'NEW_COMMENT') return 'commented on your post';
+        if (type === 'NEW_POST') return 'published a new post';
+        return 'sent you an update';
+    };
+
     return (
         <div className="content-wrapper">
             <div className="d-flex justify-content-between align-items-center mb-4">
                 <div>
-                    <h2 className="mb-1 fw-bold text-white d-flex align-items-center gap-2">
+                    <h2 className="mb-1 fw-bold d-flex align-items-center gap-2" style={{ color: 'var(--text-primary)' }}>
                         <FiBell className="text-primary" /> Notifications
                     </h2>
                     <p className="text-muted mb-0">Stay updated with your community</p>
@@ -90,21 +99,19 @@ const Notifications = () => {
                                     </div>
                                     <div className="flex-grow-1">
                                         <div className="d-flex justify-content-between">
-                                            <span className="fw-bold">{n.actor?.username}</span>
+                                            <span className="fw-bold">{n.actor?.username || 'System'}</span>
                                             <small className="text-muted">{formatDistanceToNow(new Date(n.createdAt), { addSuffix: true })}</small>
                                         </div>
                                         <div className="my-1">
-                                            {n.type === 'POST_UPVOTE' && 'upvoted your post'}
-                                            {n.type === 'COMMENT_UPVOTE' && 'upvoted your comment'}
-                                            {n.type === 'COMMENT_REPLY' && 'replied to your comment'}
+                                            {renderNotificationText(n.type)}
                                         </div>
                                         {n.postTitle && (
-                                            <Link to={`/posts/${n.postId}`} className="text-primary small fw-semibold">
+                                            <Link to={`/posts/${n.postSlug || n.postId}`} className="text-primary small fw-semibold">
                                                 "{n.postTitle}"
                                             </Link>
                                         )}
                                         {n.commentPreview && (
-                                            <div className="text-muted mt-2 p-2 rounded bg-dark small border-start border-primary border-3">
+                                            <div className="text-muted mt-2 p-2 rounded small border-start border-primary border-3" style={{ backgroundColor: 'var(--bg-surface-hover)' }}>
                                                 {n.commentPreview}
                                             </div>
                                         )}

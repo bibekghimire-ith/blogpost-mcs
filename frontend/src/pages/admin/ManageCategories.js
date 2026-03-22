@@ -1,9 +1,12 @@
 import React, { useState, useEffect } from 'react';
-import { Table, Button, Spinner, Alert, Form, InputGroup, Card } from 'react-bootstrap';
+import { Table, Button, Spinner, Alert, Form, Card } from 'react-bootstrap';
 import { FiFolderPlus, FiTrash2, FiEdit2 } from 'react-icons/fi';
 import { categoriesAPI } from '../../services/api';
+import { useAuth } from '../../context/AuthContext';
+import { Navigate } from 'react-router-dom';
 
 const ManageCategories = () => {
+    const { user } = useAuth();
     const [categories, setCategories] = useState([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(null);
@@ -15,6 +18,7 @@ const ManageCategories = () => {
     const [newCategoryName, setNewCategoryName] = useState('');
     const [newCategoryDesc, setNewCategoryDesc] = useState('');
     const [creating, setCreating] = useState(false);
+    const canAccessPage = user?.role === 'ADMIN' || user?.role === 'SUPERADMIN';
 
     useEffect(() => {
         fetchCategories();
@@ -85,13 +89,17 @@ const ManageCategories = () => {
         }
     };
 
+    if (!canAccessPage) {
+        return <Navigate to="/admin" replace />;
+    }
+
     if (loading && categories.length === 0) return <div className="text-center py-5"><Spinner animation="border" variant="primary" /></div>;
 
     return (
         <div>
             <div className="mb-4 d-flex justify-content-between align-items-end">
                 <div>
-                    <h2 className="mb-1 fw-bold text-white d-flex align-items-center gap-2">
+                    <h2 className="mb-1 fw-bold d-flex align-items-center gap-2" style={{ color: 'var(--text-primary)' }}>
                         <FiFolderPlus className="text-primary" /> Categories
                     </h2>
                     <p className="text-muted mb-0">Manage content organization</p>
@@ -102,7 +110,7 @@ const ManageCategories = () => {
                 <div className="col-md-4">
                     <Card className="bg-surface border-secondary shadow-sm">
                         <Card.Body className="p-4">
-                            <h5 className="text-white mb-4">{editingCategory ? 'Edit Category' : 'Add New Category'}</h5>
+                            <h5 className="mb-4" style={{ color: 'var(--text-primary)' }}>{editingCategory ? 'Edit Category' : 'Add New Category'}</h5>
                             <Form onSubmit={editingCategory ? handleUpdate : handleCreate}>
                                 <Form.Group className="mb-3">
                                     <Form.Label className="text-muted small">Name</Form.Label>
@@ -112,7 +120,8 @@ const ManageCategories = () => {
                                         value={editingCategory ? editName : newCategoryName}
                                         onChange={(e) => editingCategory ? setEditName(e.target.value) : setNewCategoryName(e.target.value)}
                                         required
-                                        className="bg-dark text-white border-secondary"
+                                        className="bg-surface border-secondary"
+                                        style={{ color: 'var(--text-primary)' }}
                                     />
                                 </Form.Group>
                                 <Form.Group className="mb-4">
@@ -123,7 +132,8 @@ const ManageCategories = () => {
                                         placeholder="Brief description..."
                                         value={editingCategory ? editDesc : newCategoryDesc}
                                         onChange={(e) => editingCategory ? setEditDesc(e.target.value) : setNewCategoryDesc(e.target.value)}
-                                        className="bg-dark text-white border-secondary"
+                                        className="bg-surface border-secondary"
+                                        style={{ color: 'var(--text-primary)' }}
                                     />
                                 </Form.Group>
                                 <div className="d-flex gap-2">
@@ -146,7 +156,7 @@ const ManageCategories = () => {
                         <Alert variant="danger">{error}</Alert>
                     ) : (
                         <div className="table-responsive bg-surface rounded border border-secondary shadow-sm">
-                            <Table className="table-dark table-hover table-borderless align-middle mb-0">
+                            <Table className="table-hover table-borderless align-middle mb-0" style={{ color: 'var(--text-primary)' }}>
                                 <thead className="border-bottom border-secondary text-uppercase text-muted sticky-top bg-surface" style={{ fontSize: '0.8rem', letterSpacing: '0.05em' }}>
                                     <tr>
                                         <th className="py-3 px-4">Name</th>
@@ -158,7 +168,7 @@ const ManageCategories = () => {
                                 <tbody>
                                     {categories.map(cat => (
                                         <tr key={cat.id} className="border-bottom border-secondary border-opacity-50">
-                                            <td className="py-3 px-4 fw-medium text-white">{cat.name}</td>
+                                            <td className="py-3 px-4 fw-medium" style={{ color: 'var(--text-primary)' }}>{cat.name}</td>
                                             <td className="py-3 text-muted"><code>{cat.slug}</code></td>
                                             <td className="py-3 text-muted small text-truncate" style={{ maxWidth: '200px' }}>
                                                 {cat.description || '-'}

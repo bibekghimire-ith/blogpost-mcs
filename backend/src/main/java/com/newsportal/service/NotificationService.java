@@ -2,6 +2,7 @@ package com.newsportal.service;
 
 import com.newsportal.entity.*;
 import com.newsportal.repository.NotificationRepository;
+import com.newsportal.repository.UserRepository;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
@@ -18,11 +19,14 @@ public class NotificationService {
     @Autowired
     private NotificationRepository notificationRepository;
 
+    @Autowired
+    private UserRepository userRepository;
+
     public void createNotification(User recipient, User actor, NotificationType type, Post post, Comment comment) {
         log.debug("[SERVICE] Creating notification for recipient: {} (type: {})", recipient.getUsername(), type);
 
         // Don't notify if the actor is the recipient
-        if (recipient.getId().equals(actor.getId())) {
+        if (recipient != null && actor != null && recipient.getId().equals(actor.getId())) {
             return;
         }
 
@@ -35,6 +39,16 @@ public class NotificationService {
                 .isRead(false)
                 .build();
         notificationRepository.save(notification);
+    }
+
+    public void createNotificationForAllUsers(User actor, NotificationType type, Post post) {
+        log.info("[SERVICE] Creating notification for ALL users (actor: {}, type: {})", actor.getUsername(), type);
+        List<User> allUsers = userRepository.findAll();
+        for (User recipient : allUsers) {
+            if (!recipient.getId().equals(actor.getId())) {
+                createNotification(recipient, actor, type, post, null);
+            }
+        }
     }
 
     public Page<Notification> getUserNotifications(User user, int page, int size) {

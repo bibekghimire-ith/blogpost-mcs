@@ -103,10 +103,22 @@ public class PostController {
         }
     }
 
+    @PutMapping("/{id}/unarchive")
+    public ResponseEntity<String> unarchivePost(@PathVariable Long id) {
+        try {
+            User author = (User) SecurityContextHolder.getContext().getAuthentication().getPrincipal();
+            postService.unarchivePost(id, author);
+            return ResponseEntity.ok("Post unarchived successfully");
+        } catch (Exception e) {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(e.getMessage());
+        }
+    }
+
     @GetMapping("/slug/{slug}")
     public ResponseEntity<PostDTO> getPostBySlug(@PathVariable String slug) {
         try {
             PostDTO post = postService.getPostBySlug(slug);
+            postService.incrementViewCount(post.getId());
             return ResponseEntity.ok(post);
         } catch (Exception e) {
             return ResponseEntity.status(HttpStatus.NOT_FOUND).body(null);
@@ -135,7 +147,8 @@ public class PostController {
                 return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
             }
             User user = (User) auth.getPrincipal();
-            if (!user.getRole().name().equals("ADMIN") && !user.getRole().name().equals("SUPERUSER")) {
+            if (!user.getRole().name().equals("ADMIN") && !user.getRole().name().equals("SUPERADMIN") &&
+                    !user.getRole().name().equals("WRITER")) {
                 return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
             }
             Page<PostDTO> posts = postService.getAllPostsAdmin(page, size);

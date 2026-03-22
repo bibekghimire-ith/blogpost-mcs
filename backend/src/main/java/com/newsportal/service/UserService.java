@@ -14,6 +14,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Collectors;
 
 @Slf4j
@@ -31,6 +32,9 @@ public class UserService {
 
     @Autowired
     private PasswordEncoder passwordEncoder;
+
+    @Autowired
+    private ActivityLogService activityLogService;
 
     public List<UserDTO> getAllUsers() {
         return userRepository.findAll().stream()
@@ -83,6 +87,13 @@ public class UserService {
 
         log.info("[SERVICE] Creating new user: {} with role: {}", request.getUsername(), role);
         User savedUser = userRepository.save(user);
+
+        // Log admin action
+        activityLogService.logAction(
+                "CREATE_USER",
+                String.format("Created user %s (%s) with role %s", user.getUsername(), user.getEmail(), user.getRole()),
+                "system/admin");
+
         return convertToDTO(savedUser);
     }
 
@@ -97,11 +108,18 @@ public class UserService {
             throw new RuntimeException("Invalid role specified");
         }
 
-        // Logic: Only SUPERADMIN can promote/demote to ADMIN or SUPERUSER/SUPERADMIN
-        if (targetRole == UserRole.ADMIN || targetRole == UserRole.SUPERUSER || targetRole == UserRole.SUPERADMIN) {
-            if (performingUser.getRole() != UserRole.SUPERADMIN) {
-                throw new RuntimeException("Unauthorized: Only SUPERADMIN can assign administrative roles");
+        // Permission check: SUPERADMIN can assign ADMIN, WRITER, VIEWER
+        // ADMIN can only assign WRITER, VIEWER roles
+        if (performingUser.getRole() == UserRole.SUPERADMIN) {
+            if (targetRole == UserRole.SUPERADMIN) {
+                throw new RuntimeException("Unauthorized: SUPERADMIN cannot assign SUPERADMIN role");
             }
+        } else if (performingUser.getRole() == UserRole.ADMIN) {
+            if (targetRole == UserRole.SUPERADMIN || targetRole == UserRole.ADMIN) {
+                throw new RuntimeException("Unauthorized: ADMIN can only assign WRITER or VIEWER roles");
+            }
+        } else {
+            throw new RuntimeException("Unauthorized: Only ADMIN (or SUPERADMIN) can manage user roles");
         }
 
         // Prevent non-SUPERADMIN from modifying a SUPERADMIN user's role
@@ -113,6 +131,14 @@ public class UserService {
         User updatedUser = userRepository.save(targetUser);
         log.info("[SERVICE] User {} role updated to {} by {}", targetUser.getUsername(), targetRole,
                 performingUser.getUsername());
+
+        // Log admin action
+        activityLogService.logAction(
+                "UPDATE_USER_ROLE",
+                String.format("User %s role changed to %s by %s", targetUser.getUsername(), targetRole,
+                        performingUser.getUsername()),
+                performingUser.getUsername());
+
         return convertToDTO(updatedUser);
     }
 
@@ -127,6 +153,12 @@ public class UserService {
 
         log.info("[SERVICE] Deleting user id: {} by {}", id, performingUser.getUsername());
         userRepository.delete(user);
+
+        // Log admin action
+        activityLogService.logAction(
+                "DELETE_USER",
+                String.format("User %s deleted by %s", user.getUsername(), performingUser.getUsername()),
+                performingUser.getUsername());
     }
 
     public UserDTO updateProfile(User user, UpdateProfileRequest request) {
@@ -160,6 +192,97 @@ public class UserService {
 
         User savedUser = userRepository.save(user);
         return convertToDTO(savedUser);
+    }
+
+    public UserDTO updateUserProfile(User performingUser, Long userId, Map<String, String> profileData) {
+        User targetUser = userRepository.findById(userId)
+                .orElseThrow(() -> new RuntimeException("User not found"));
+
+        // Permission check: ADMIN can only update non-ADMIN users
+        if (performingUser.getRole() == UserRole.ADMIN &&
+                (targetUser.getRole() == UserRole.ADMIN || targetUser.getRole() == UserRole.SUPERADMIN)) {
+            throw new RuntimeException("ADMIN can only update VIEWER and WRITER profiles");
+        }
+
+        // Prevent non-SUPERADMIN from updating SUPERADMIN profile
+        if (targetUser.getRole() == UserRole.SUPERADMIN && performingUser.getRole() != UserRole.SUPERADMIN) {
+            throw new RuntimeException("Only SUPERADMIN can update SUPERADMIN profile");
+        }
+
+        // Update allowed fields
+        if (profileData.containsKey("firstName") && profileData.get("firstName") != null) {
+            targetUser.setFirstName(profileData.get("firstName"));
+        }
+        if (profileData.containsKey("lastName") && profileData.get("lastName") != null) {
+            targetUser.setLastName(profileData.get("lastName"));
+        }
+        if (profileData.containsKey("bio") && profileData.get("bio") != null) {
+            targetUser.setBio(profileData.get("bio"));
+        }
+        if (profileData.containsKey("email") && profileData.get("email") != null) {
+            String newEmail = profileData.get("email");
+            if (!targetUser.getEmail().equals(newEmail) && userRepository.existsByEmail(newEmail)) {
+                throw new RuntimeException("Email is already registered");
+            }
+            targetUser.setEmail(newEmail);
+        }
+
+        User updatedUser = userRepository.save(targetUser);
+        log.info("[SERVICE] User {} profile updated by {}", targetUser.getUsername(), performingUser.getUsername());
+
+        activityLogService.logAction(
+                "UPDATE_USER_PROFILE",
+                String.format("Updated profile for %s", targetUser.getUsername()),
+                performingUser.getUsername());
+
+        return convertToDTO(updatedUser);
+    }
+
+    public void changeOwnPassword(User principalUser, String currentPassword, String newPassword) {
+        User user = userRepository.findById(principalUser.getId())
+                .orElseThrow(() -> new RuntimeException("User not found"));
+
+        if (!passwordEncoder.matches(currentPassword, user.getPassword())) {
+            throw new RuntimeException("Current password is incorrect");
+        }
+
+        if (passwordEncoder.matches(newPassword, user.getPassword())) {
+            throw new RuntimeException("New password must be different from current password");
+        }
+
+        user.setPassword(passwordEncoder.encode(newPassword));
+        userRepository.save(user);
+
+        activityLogService.logAction(
+                "CHANGE_PASSWORD",
+                "Changed own password",
+                user.getUsername());
+    }
+
+    public void resetUserPassword(User performingUser, Long userId, String newPassword) {
+        if (performingUser.getRole() != UserRole.ADMIN && performingUser.getRole() != UserRole.SUPERADMIN) {
+            throw new RuntimeException("Only ADMIN or SUPERADMIN can reset passwords");
+        }
+
+        User targetUser = userRepository.findById(userId)
+                .orElseThrow(() -> new RuntimeException("User not found"));
+
+        if (performingUser.getRole() == UserRole.ADMIN &&
+                (targetUser.getRole() == UserRole.ADMIN || targetUser.getRole() == UserRole.SUPERADMIN)) {
+            throw new RuntimeException("ADMIN can only reset passwords for WRITER or VIEWER users");
+        }
+
+        if (targetUser.getRole() == UserRole.SUPERADMIN && performingUser.getRole() != UserRole.SUPERADMIN) {
+            throw new RuntimeException("Only SUPERADMIN can reset password for SUPERADMIN user");
+        }
+
+        targetUser.setPassword(passwordEncoder.encode(newPassword));
+        userRepository.save(targetUser);
+
+        activityLogService.logAction(
+                "RESET_USER_PASSWORD",
+                String.format("Reset password for %s", targetUser.getUsername()),
+                performingUser.getUsername());
     }
 
     private UserDTO convertToDTO(User user) {
