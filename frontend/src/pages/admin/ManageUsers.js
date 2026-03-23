@@ -1,13 +1,18 @@
 import React, { useState, useEffect } from 'react';
 import { Table, Button, Spinner, Badge, Form, Alert, Modal } from 'react-bootstrap';
-import { FiEdit2, FiTrash2, FiUserPlus, FiCheckCircle, FiUsers } from 'react-icons/fi';
+import { FiEdit2, FiTrash2, FiUserPlus, FiCheckCircle, FiUsers, FiKey } from 'react-icons/fi';
+import { format } from 'date-fns';
+import { useAuth } from '../../context/AuthContext';
 import apiClient from '../../utils/apiClient'; // Assuming we can use apiClient directly or usersAPI
+import { Navigate } from 'react-router-dom';
 
 // NOTE: Since we only added admin endpoints to UserController, we will call them via apiClient directly.
 const ManageUsers = () => {
     const [users, setUsers] = useState([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(null);
+    const { user: currentUserProfile } = useAuth();
+    const isSuperAdmin = currentUserProfile?.role === 'ROLE_SUPERADMIN' || currentUserProfile?.role === 'SUPERADMIN';
 
     // Modal states
     const [showModal, setShowModal] = useState(false);
@@ -25,6 +30,17 @@ const ManageUsers = () => {
     });
     const [formError, setFormError] = useState('');
     const [formSubmitting, setFormSubmitting] = useState(false);
+
+    const normalizeRole = (role) => (role || '').replace('ROLE_', '');
+    const normalizedCurrentRole = normalizeRole(currentUserProfile?.role);
+    const canAccessPage = normalizedCurrentRole === 'ADMIN' || normalizedCurrentRole === 'SUPERADMIN';
+
+    const canManageUser = (targetUser) => {
+        const targetRole = normalizeRole(targetUser.role);
+        if (isSuperAdmin) return true;
+        if (targetRole === 'SUPERADMIN' || targetRole === 'ADMIN') return false;
+        return true;
+    };
 
     useEffect(() => {
         fetchUsers();
@@ -56,6 +72,25 @@ const ManageUsers = () => {
         }
     };
 
+    const handleResetPassword = async (targetUser) => {
+        const newPassword = window.prompt(`Enter a temporary password for ${targetUser.username} (min 8 chars):`);
+        if (!newPassword) return;
+        if (newPassword.length < 8) {
+            alert('Password must be at least 8 characters.');
+            return;
+        }
+
+        try {
+            await apiClient.put(`/users/${targetUser.id}/password/reset`, { newPassword });
+            alert(`Password reset successfully for ${targetUser.username}.`);
+        } catch (err) {
+            const msg = typeof err.response?.data === 'string'
+                ? err.response.data
+                : (err.response?.data?.message || 'Failed to reset password.');
+            alert(msg);
+        }
+    };
+
     const handleShowCreateModal = () => {
         setModalMode('CREATE');
         setFormData({ username: '', email: '', password: '', firstName: '', lastName: '', role: 'VIEWER' });
@@ -66,7 +101,13 @@ const ManageUsers = () => {
     const handleShowEditModal = (user) => {
         setModalMode('EDIT');
         setCurrentUser(user);
-        setFormData({ role: user.role || 'VIEWER' });
+        setFormData({
+            firstName: user.firstName || '',
+            lastName: user.lastName || '',
+            email: user.email || '',
+            bio: user.bio || '',
+            role: normalizeRole(user.role) || 'VIEWER'
+        });
         setFormError('');
         setShowModal(true);
     };
@@ -81,19 +122,33 @@ const ManageUsers = () => {
                 const payload = { ...formData };
                 await apiClient.post('/users', payload);
             } else {
-                // Change Role
-                const payload = { role: formData.role };
-                await apiClient.put(`/users/${currentUser.id}/role`, null, { params: payload });
+                const rolePayload = { role: formData.role };
+                await apiClient.put(`/users/${currentUser.id}/role`, null, { params: rolePayload });
+
+                const profilePayload = {
+                    firstName: formData.firstName,
+                    lastName: formData.lastName,
+                    email: formData.email,
+                    bio: formData.bio || ''
+                };
+                await apiClient.put(`/users/${currentUser.id}/profile`, profilePayload);
             }
             setShowModal(false);
             fetchUsers(); // Refresh the list
         } catch (err) {
-            setFormError(err.response?.data?.message || 'Action failed.');
+            const apiError = typeof err.response?.data === 'string'
+                ? err.response.data
+                : (err.response?.data?.message || err.message || 'Action failed.');
+            setFormError(apiError);
             console.error(err);
         } finally {
             setFormSubmitting(false);
         }
     };
+
+    if (!canAccessPage) {
+        return <Navigate to="/admin" replace />;
+    }
 
     if (loading) return <div className="text-center py-5"><Spinner animation="border" variant="primary" /></div>;
 
@@ -101,7 +156,7 @@ const ManageUsers = () => {
         <div>
             <div className="d-flex justify-content-between align-items-center mb-4">
                 <div>
-                    <h2 className="mb-1 fw-bold text-white d-flex align-items-center gap-2">
+                    <h2 className="mb-1 fw-bold d-flex align-items-center gap-2" style={{ color: 'var(--text-primary)' }}>
                         <FiUsers /> User Management
                     </h2>
                     <p className="text-muted mb-0">View, create, and manage user roles</p>
@@ -115,7 +170,7 @@ const ManageUsers = () => {
                 <Alert variant="danger">{error}</Alert>
             ) : (
                 <div className="table-responsive">
-                    <Table className="table-dark table-hover table-borderless align-middle mb-0" style={{ backgroundColor: 'var(--bg-surface)' }}>
+                    <Table className="table-hover table-borderless align-middle mb-0" style={{ backgroundColor: 'var(--bg-surface)' }}>
                         <thead className="border-bottom border-secondary text-uppercase text-muted sticky-top bg-surface" style={{ fontSize: '0.8rem', letterSpacing: '0.05em' }}>
                             <tr>
                                 <th className="py-3 px-4">User</th>
@@ -126,27 +181,51 @@ const ManageUsers = () => {
                             </tr>
                         </thead>
                         <tbody>
-                            {users.map(user => (
+                            {users.filter(u => isSuperAdmin || ((u.role !== 'ROLE_SUPERADMIN' && u.role !== 'SUPERADMIN'))).map((user) => (
                                 <tr key={user.id} className="border-bottom border-secondary border-opacity-50">
-                                    <td className="py-3 px-4 fw-medium text-white">{user.username}</td>
+                                    <td className="py-3 px-4 fw-medium" style={{ color: 'var(--text-primary)' }}>{user.username}</td>
                                     <td className="py-3 text-muted">{user.email}</td>
                                     <td className="py-3">
-                                        <Badge bg={user.role === 'ADMIN' || user.role === 'SUPERUSER' ? 'danger' : user.role === 'WRITER' ? 'success' : 'secondary'} className="fw-normal bg-opacity-75">
-                                            {user.role || 'VIEWER'}
+                                        <Badge bg={user.role === 'ADMIN' || user.role === 'SUPERADMIN' ? 'danger' : user.role === 'WRITER' ? 'success' : 'secondary'} className="fw-normal bg-opacity-75">
+                                            {user.role?.replace('ROLE_', '') || 'VIEWER'}
                                         </Badge>
                                     </td>
                                     <td className="py-3 text-muted small">
-                                        {new Date(user.createdAt).toLocaleDateString()}
+                                        {user.createdAt ? format(new Date(user.createdAt), 'MMM dd, yyyy') : 'Recently'}
                                     </td>
                                     <td className="py-3 text-end px-4">
-                                        <div className="d-flex justify-content-end gap-2">
-                                            <Button variant="outline-primary" size="sm" className="rounded-circle p-2 d-flex align-items-center justify-content-center" style={{ width: 32, height: 32 }} onClick={() => handleShowEditModal(user)}>
-                                                <FiEdit2 size={14} />
-                                            </Button>
-                                            <Button variant="outline-danger" size="sm" className="rounded-circle p-2 d-flex align-items-center justify-content-center" style={{ width: 32, height: 32 }} onClick={() => handleDelete(user.id)} disabled={user.role === 'ADMIN' || user.role === 'SUPERUSER'}>
-                                                <FiTrash2 size={14} />
-                                            </Button>
-                                        </div>
+                                        {canManageUser(user) && (
+                                            <div className="d-flex justify-content-end gap-2">
+                                                <Button
+                                                    variant="outline-primary"
+                                                    size="sm"
+                                                    className="rounded-circle p-2 d-flex align-items-center justify-content-center"
+                                                    style={{ width: 32, height: 32 }}
+                                                    onClick={() => handleShowEditModal(user)}
+                                                >
+                                                    <FiEdit2 size={14} />
+                                                </Button>
+                                                <Button
+                                                    variant="outline-warning"
+                                                    size="sm"
+                                                    className="rounded-circle p-2 d-flex align-items-center justify-content-center"
+                                                    style={{ width: 32, height: 32 }}
+                                                    onClick={() => handleResetPassword(user)}
+                                                    title="Reset password"
+                                                >
+                                                    <FiKey size={14} />
+                                                </Button>
+                                                <Button
+                                                    variant="outline-danger"
+                                                    size="sm"
+                                                    className="rounded-circle p-2 d-flex align-items-center justify-content-center"
+                                                    style={{ width: 32, height: 32 }}
+                                                    onClick={() => handleDelete(user.id)}
+                                                >
+                                                    <FiTrash2 size={14} />
+                                                </Button>
+                                            </div>
+                                        )}
                                     </td>
                                 </tr>
                             ))}
@@ -161,9 +240,9 @@ const ManageUsers = () => {
             )}
 
             {/* Create / Edit Modal */}
-            <Modal show={showModal} onHide={() => setShowModal(false)} centered contentClassName="bg-surface border-secondary text-white">
+            <Modal show={showModal} onHide={() => setShowModal(false)} centered contentClassName="bg-surface border-secondary" dialogClassName="bf-modal-theme">
                 <Modal.Header closeButton closeVariant="white" className="border-secondary">
-                    <Modal.Title>{modalMode === 'CREATE' ? 'Create New User' : 'Edit User Role'}</Modal.Title>
+                    <Modal.Title>{modalMode === 'CREATE' ? 'Create New User' : 'Edit User'}</Modal.Title>
                 </Modal.Header>
                 <Modal.Body className="p-4">
                     {formError && <Alert variant="danger">{formError}</Alert>}
@@ -177,7 +256,8 @@ const ManageUsers = () => {
                                         required
                                         value={formData.username}
                                         onChange={(e) => setFormData({ ...formData, username: e.target.value })}
-                                        className="bg-dark text-light border-secondary"
+                                        className="bg-surface border-secondary"
+                                        style={{ color: 'var(--text-primary)' }}
                                     />
                                 </Form.Group>
                                 <Form.Group className="mb-3">
@@ -187,7 +267,8 @@ const ManageUsers = () => {
                                         required
                                         value={formData.email}
                                         onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                                        className="bg-dark text-light border-secondary"
+                                        className="bg-surface border-secondary"
+                                        style={{ color: 'var(--text-primary)' }}
                                     />
                                 </Form.Group>
                                 <Form.Group className="mb-3">
@@ -197,7 +278,8 @@ const ManageUsers = () => {
                                         required
                                         value={formData.firstName}
                                         onChange={(e) => setFormData({ ...formData, firstName: e.target.value })}
-                                        className="bg-dark text-light border-secondary"
+                                        className="bg-surface border-secondary"
+                                        style={{ color: 'var(--text-primary)' }}
                                     />
                                 </Form.Group>
                                 <Form.Group className="mb-3">
@@ -207,7 +289,8 @@ const ManageUsers = () => {
                                         required
                                         value={formData.lastName}
                                         onChange={(e) => setFormData({ ...formData, lastName: e.target.value })}
-                                        className="bg-dark text-light border-secondary"
+                                        className="bg-surface border-secondary"
+                                        style={{ color: 'var(--text-primary)' }}
                                     />
                                 </Form.Group>
                                 <Form.Group className="mb-3">
@@ -217,7 +300,57 @@ const ManageUsers = () => {
                                         required
                                         value={formData.password}
                                         onChange={(e) => setFormData({ ...formData, password: e.target.value })}
-                                        className="bg-dark text-light border-secondary"
+                                        className="bg-surface border-secondary"
+                                        style={{ color: 'var(--text-primary)' }}
+                                    />
+                                </Form.Group>
+                            </>
+                        )}
+
+                        {modalMode === 'EDIT' && (
+                            <>
+                                <Form.Group className="mb-3">
+                                    <Form.Label>First Name</Form.Label>
+                                    <Form.Control
+                                        type="text"
+                                        required
+                                        value={formData.firstName}
+                                        onChange={(e) => setFormData({ ...formData, firstName: e.target.value })}
+                                        className="bg-surface border-secondary"
+                                        style={{ color: 'var(--text-primary)' }}
+                                    />
+                                </Form.Group>
+                                <Form.Group className="mb-3">
+                                    <Form.Label>Last Name</Form.Label>
+                                    <Form.Control
+                                        type="text"
+                                        required
+                                        value={formData.lastName}
+                                        onChange={(e) => setFormData({ ...formData, lastName: e.target.value })}
+                                        className="bg-surface border-secondary"
+                                        style={{ color: 'var(--text-primary)' }}
+                                    />
+                                </Form.Group>
+                                <Form.Group className="mb-3">
+                                    <Form.Label>Email</Form.Label>
+                                    <Form.Control
+                                        type="email"
+                                        required
+                                        value={formData.email}
+                                        onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+                                        className="bg-surface border-secondary"
+                                        style={{ color: 'var(--text-primary)' }}
+                                    />
+                                </Form.Group>
+                                <Form.Group className="mb-3">
+                                    <Form.Label>Bio</Form.Label>
+                                    <Form.Control
+                                        as="textarea"
+                                        rows={3}
+                                        value={formData.bio || ''}
+                                        onChange={(e) => setFormData({ ...formData, bio: e.target.value })}
+                                        className="bg-surface border-secondary"
+                                        style={{ color: 'var(--text-primary)' }}
                                     />
                                 </Form.Group>
                             </>
@@ -228,12 +361,21 @@ const ManageUsers = () => {
                             <Form.Select
                                 value={formData.role}
                                 onChange={(e) => setFormData({ ...formData, role: e.target.value })}
-                                className="bg-dark text-light border-secondary"
+                                className="bg-surface border-secondary"
+                                style={{ color: 'var(--text-primary)' }}
                             >
-                                <option value="VIEWER">VIEWER</option>
-                                <option value="WRITER">WRITER</option>
-                                <option value="EDITOR">EDITOR</option>
-                                <option value="ADMIN">ADMIN</option>
+                                {isSuperAdmin ? (
+                                    <>
+                                        <option value="ADMIN">ADMIN</option>
+                                        <option value="WRITER">WRITER</option>
+                                        <option value="VIEWER">VIEWER</option>
+                                    </>
+                                ) : (
+                                    <>
+                                        <option value="VIEWER">VIEWER</option>
+                                        <option value="WRITER">WRITER</option>
+                                    </>
+                                )}
                             </Form.Select>
                         </Form.Group>
 

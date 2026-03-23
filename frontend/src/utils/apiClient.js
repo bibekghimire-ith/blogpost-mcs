@@ -27,17 +27,18 @@ apiClient.interceptors.response.use(
   (response) => response,
   async (error) => {
     const originalRequest = error.config;
+    const status = error.response?.status;
 
-    if (error.response?.status === 401 && !originalRequest._retry) {
+    if ((status === 401 || status === 403) && !originalRequest._retry) {
       originalRequest._retry = true;
       try {
         const refreshToken = localStorage.getItem('refreshToken');
-        
+
         // Create a new axios instance to avoid interceptor loops
         const refreshClient = axios.create({
           baseURL: API_BASE_URL,
         });
-        
+
         const response = await refreshClient.post('/auth/refresh', {}, {
           headers: { Authorization: `Bearer ${refreshToken}` },
         });

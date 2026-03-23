@@ -1,16 +1,19 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useCallback } from 'react';
 import { Spinner, Form } from 'react-bootstrap';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { postsAPI, commentsAPI } from '../services/api';
 import { useAuth } from '../context/AuthContext';
-import { formatDistanceToNow } from 'date-fns';
+import { useSettings } from '../context/SettingsContext';
+import { formatDistanceToNow, format } from 'date-fns';
 import { FiHeart, FiMessageCircle, FiEye, FiClock, FiEdit, FiArrowLeft, FiCornerDownRight, FiX } from 'react-icons/fi';
+import { resolveMediaUrl } from '../utils/media';
 
 const PostDetail = () => {
   const { slug } = useParams();
   const { user } = useAuth();
+  const { settings } = useSettings() || {};
   const navigate = useNavigate();
   const [post, setPost] = useState(null);
   const [comments, setComments] = useState([]);
@@ -18,6 +21,34 @@ const PostDetail = () => {
   const [loading, setLoading] = useState(true);
   const [isLiked, setIsLiked] = useState(false);
   const [likeCount, setLikeCount] = useState(0);
+  const [commentSort, setCommentSort] = useState('newest');
+
+  const commentsEnabled = settings?.enable_comments !== 'false';
+
+  const sortComments = useCallback((items, mode) => {
+    const list = [...(items || [])];
+    if (mode === 'oldest') {
+      list.sort((a, b) => new Date(a.createdAt || 0) - new Date(b.createdAt || 0));
+    } else if (mode === 'liked') {
+      list.sort((a, b) => (b.likeCount || 0) - (a.likeCount || 0));
+    } else {
+      list.sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
+    }
+
+    return list.map((item) => ({
+      ...item,
+      replies: sortComments(item.replies || [], mode)
+    }));
+  }, []);
+
+  const fetchComments = useCallback(async (postId) => {
+    if (!commentsEnabled) {
+      setComments([]);
+      return;
+    }
+    const commentsRes = await commentsAPI.getPostComments(postId);
+    setComments(sortComments(commentsRes.data.content || [], commentSort));
+  }, [commentSort, commentsEnabled, sortComments]);
 
   useEffect(() => {
     const fetchData = async () => {
@@ -27,9 +58,7 @@ const PostDetail = () => {
         setPost(postData);
         setIsLiked(postData.isLikedByUser || false);
         setLikeCount(postData.likeCount || 0);
-
-        const commentsRes = await commentsAPI.getPostComments(postData.id);
-        setComments(commentsRes.data.content);
+        await fetchComments(postData.id);
       } catch (error) {
         console.error('Error fetching post:', error);
       } finally {
@@ -37,7 +66,17 @@ const PostDetail = () => {
       }
     };
     fetchData();
-  }, [slug]);
+  }, [slug, fetchComments]);
+
+  useEffect(() => {
+    if (!post?.id || !commentsEnabled) return undefined;
+
+    const interval = setInterval(() => {
+      fetchComments(post.id);
+    }, 8000);
+
+    return () => clearInterval(interval);
+  }, [post?.id, commentsEnabled, fetchComments]);
 
   const handlePostLike = async () => {
     if (!user) return navigate('/login');
@@ -60,11 +99,11 @@ const PostDetail = () => {
     e.preventDefault();
     if (!commentText.trim()) return;
     try {
-      const response = await commentsAPI.createComment(post.id, {
+      await commentsAPI.createComment(post.id, {
         content: commentText,
         parentCommentId: null,
       });
-      setComments([response.data, ...comments]);
+      await fetchComments(post.id);
       setCommentText('');
     } catch (error) {
       console.error('Error adding comment:', error);
@@ -109,9 +148,17 @@ const PostDetail = () => {
         <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-lg)', marginTop: 'var(--space-md)', flexWrap: 'wrap' }}>
           {/* Author */}
           <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-sm)' }}>
-            <span className="bf-user-avatar" style={{ width: '36px', height: '36px', fontSize: '0.85rem' }}>
-              {post.author?.username?.charAt(0).toUpperCase() || '?'}
-            </span>
+            {post.author?.profileImage ? (
+              <img
+                src={resolveMediaUrl(post.author.profileImage)}
+                alt={post.author?.username || 'Author'}
+                style={{ width: '36px', height: '36px', borderRadius: '50%', objectFit: 'cover', border: '1px solid var(--border-color)' }}
+              />
+            ) : (
+              <span className="bf-user-avatar" style={{ width: '36px', height: '36px', fontSize: '0.85rem' }}>
+                {post.author?.username?.charAt(0).toUpperCase() || '?'}
+              </span>
+            )}
             <div>
               <div style={{ fontWeight: 600, fontSize: '0.9rem', color: 'var(--text-primary)' }}>
                 {post.author?.username || 'Unknown'}
@@ -127,7 +174,9 @@ const PostDetail = () => {
 
           {/* Stats */}
           <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-md)', marginLeft: 'auto', fontSize: '0.85rem', color: 'var(--text-muted)' }}>
-            <span style={{ display: 'flex', alignItems: 'center', gap: '4px' }}><FiEye size={14} /> {post.viewCount}</span>
+            {user && user.role !== 'VIEWER' && (
+              <span style={{ display: 'flex', alignItems: 'center', gap: '4px' }}><FiEye size={14} /> {post.viewCount}</span>
+            )}
             <button
               onClick={handlePostLike}
               className={`bf-comment-action ${isLiked ? 'liked' : ''}`}
@@ -136,7 +185,7 @@ const PostDetail = () => {
               <FiHeart size={14} style={{ fill: isLiked ? 'var(--primary)' : 'none' }} /> {likeCount}
             </button>
             <span style={{ display: 'flex', alignItems: 'center', gap: '4px' }}><FiMessageCircle size={14} /> {comments.length}</span>
-            {user && (user.role === 'ADMIN' || user.role === 'SUPERUSER' || user.id === post.author?.id) && (
+            {user && (user.role === 'ADMIN' || user.role === 'SUPERADMIN' || user.id === post.author?.id) && (
               <button
                 onClick={() => navigate(`/admin/posts/edit/${post.slug}`)}
                 className="bf-btn bf-btn-ghost bf-btn-sm"
@@ -153,7 +202,7 @@ const PostDetail = () => {
       {post.featuredImage && (
         <div style={{ marginBottom: 'var(--space-xl)', borderRadius: 'var(--radius-lg)', overflow: 'hidden', border: '1px solid var(--border-color)' }}>
           <img
-            src={post.featuredImage}
+            src={resolveMediaUrl(post.featuredImage)}
             alt={post.title}
             style={{ width: '100%', maxHeight: '500px', objectFit: 'cover' }}
           />
@@ -165,6 +214,8 @@ const PostDetail = () => {
         <ReactMarkdown remarkPlugins={[remarkGfm]}>{post.content}</ReactMarkdown>
       </article>
 
+      {commentsEnabled && (
+      <>
       {/* Divider */}
       <hr style={{ border: 'none', borderTop: '1px solid var(--border-color)', margin: 'var(--space-2xl) 0' }} />
 
@@ -173,6 +224,18 @@ const PostDetail = () => {
         <h2 style={{ fontSize: '1.25rem', fontWeight: 700, marginBottom: 'var(--space-lg)', display: 'flex', alignItems: 'center', gap: 'var(--space-sm)' }}>
           <FiMessageCircle /> Discussion ({comments.length})
         </h2>
+
+        <div style={{ marginBottom: 'var(--space-md)', maxWidth: '220px' }}>
+          <Form.Select
+            value={commentSort}
+            onChange={(e) => setCommentSort(e.target.value)}
+            style={{ fontSize: '0.9rem' }}
+          >
+            <option value="newest">Newest first</option>
+            <option value="oldest">Oldest first</option>
+            <option value="liked">Most liked</option>
+          </Form.Select>
+        </div>
 
         {/* Add comment form */}
         {user ? (
@@ -219,19 +282,18 @@ const PostDetail = () => {
               comment={comment}
               user={user}
               postId={post.id}
-              onCommentAdded={() => {
-                // Refetch comments
-                commentsAPI.getPostComments(post.id).then(res => setComments(res.data.content));
-              }}
+              onCommentChanged={() => fetchComments(post.id)}
             />
           ))}
         </div>
       </section>
+      </>
+      )}
     </div>
   );
 };
 
-const CommentItem = ({ comment, user, postId, onCommentAdded, depth = 0 }) => {
+const CommentItem = ({ comment, user, postId, onCommentChanged, depth = 0 }) => {
   const [showReply, setShowReply] = useState(false);
   const [replyText, setReplyText] = useState('');
   const [isLiked, setIsLiked] = useState(comment.isLikedByUser);
@@ -248,6 +310,7 @@ const CommentItem = ({ comment, user, postId, onCommentAdded, depth = 0 }) => {
         setIsLiked(true);
         setLikeCount(prev => prev + 1);
       }
+      if (onCommentChanged) await onCommentChanged();
     } catch (error) {
       console.error('Error liking comment:', error);
     }
@@ -263,7 +326,7 @@ const CommentItem = ({ comment, user, postId, onCommentAdded, depth = 0 }) => {
       });
       setReplyText('');
       setShowReply(false);
-      onCommentAdded();
+      if (onCommentChanged) await onCommentChanged();
     } catch (error) {
       console.error('Error replying to comment:', error);
     }
@@ -277,7 +340,7 @@ const CommentItem = ({ comment, user, postId, onCommentAdded, depth = 0 }) => {
         </span>
         <span className="bf-comment-author">{comment.author?.username || 'unknown'}</span>
         <span>·</span>
-        <span>{comment.createdAt ? formatDistanceToNow(new Date(comment.createdAt), { addSuffix: true }) : 'recently'}</span>
+        <span>{comment.createdAt ? format(new Date(comment.createdAt), 'MMM d, yyyy • HH:mm') : 'recently'}</span>
       </div>
 
       <div className="bf-comment-body" style={{ marginLeft: '36px' }}>
@@ -327,7 +390,7 @@ const CommentItem = ({ comment, user, postId, onCommentAdded, depth = 0 }) => {
               comment={reply}
               user={user}
               postId={postId}
-              onCommentAdded={onCommentAdded}
+              onCommentChanged={onCommentChanged}
               depth={depth + 1}
             />
           ))}

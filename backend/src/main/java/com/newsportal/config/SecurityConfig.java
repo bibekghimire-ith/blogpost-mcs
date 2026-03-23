@@ -81,8 +81,10 @@ public class SecurityConfig {
                 .requestMatchers("/posts/**", "/api/posts/**").permitAll()
                 .requestMatchers("/categories/**", "/api/categories/**").permitAll()
                 .requestMatchers("/comments/**", "/api/comments/**").permitAll()
+                .requestMatchers("/newsletter/**", "/api/newsletter/**").permitAll()
                 .requestMatchers("/error", "/api/error").permitAll()
-                .requestMatchers("/admin/**").hasAnyRole("ADMIN", "SUPERUSER")
+                .requestMatchers("/settings/public", "/api/settings/public").permitAll()
+                .requestMatchers("/admin/**").hasAnyRole("ADMIN", "SUPERADMIN")
                 .anyRequest().authenticated()
                 .and()
                 .addFilterBefore(jwtAuthenticationFilter(), UsernamePasswordAuthenticationFilter.class);

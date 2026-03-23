@@ -5,8 +5,10 @@ import com.newsportal.dto.CreateCommentRequest;
 import com.newsportal.entity.*;
 import com.newsportal.repository.CommentRepository;
 import com.newsportal.repository.PostRepository;
+import lombok.extern.slf4j.Slf4j;
 import org.modelmapper.ModelMapper;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -16,6 +18,7 @@ import org.springframework.stereotype.Service;
 
 import java.util.stream.Collectors;
 
+@Slf4j
 @Service
 public class CommentService {
 
@@ -31,7 +34,23 @@ public class CommentService {
     @Autowired
     private ModelMapper modelMapper;
 
+    @Autowired
+    private SystemSettingService systemSettingService;
+
+    @Autowired
+    private ActivityLogService activityLogService;
+
+    private boolean commentsEnabled() {
+        return systemSettingService.getSettingValue("enable_comments")
+                .map("true"::equalsIgnoreCase)
+                .orElse(true);
+    }
+
     public CommentDTO createComment(Long postId, CreateCommentRequest request, User author) {
+        if (!commentsEnabled()) {
+            throw new RuntimeException("Comments are disabled by system settings");
+        }
+
         Post post = postRepository.findById(postId)
                 .orElseThrow(() -> new RuntimeException("Post not found"));
 
@@ -47,8 +66,23 @@ public class CommentService {
             comment.setParentComment(parentComment);
         }
 
+        log.info("[SERVICE] Creating comment on post id: {} by user: {}", postId, author.getUsername());
         Comment savedComment = commentRepository.save(comment);
 
+        activityLogService.logAction(
+                "CREATE_COMMENT",
+                String.format("Commented on post '%s'", post.getTitle()),
+                author.getUsername());
+
+        // 1. Notify post author (if not the actor)
+        notificationService.createNotification(
+                post.getAuthor(),
+                author,
+                NotificationType.NEW_COMMENT,
+                post,
+                savedComment);
+
+        // 2. Notify parent comment author if it's a reply (if not the actor)
         if (comment.getParentComment() != null) {
             notificationService.createNotification(
                     comment.getParentComment().getAuthor(),
@@ -62,6 +96,11 @@ public class CommentService {
     }
 
     public Page<CommentDTO> getPostComments(Long postId, int page, int size) {
+        if (!commentsEnabled()) {
+            Pageable pageable = PageRequest.of(page, size);
+            return new PageImpl<>(java.util.Collections.emptyList(), pageable, 0);
+        }
+
         Pageable pageable = PageRequest.of(page, size);
         return commentRepository.findByPostIdAndParentCommentIsNull(postId, pageable)
                 .map(this::convertToDTO);
@@ -75,6 +114,11 @@ public class CommentService {
             throw new RuntimeException("You do not have permission to delete this comment");
         }
 
+        log.info("[SERVICE] Deleting comment id: {} by user: {}", commentId, author.getUsername());
+        activityLogService.logAction(
+                "DELETE_COMMENT",
+                String.format("Deleted comment on post '%s'", comment.getPost().getTitle()),
+                author.getUsername());
         commentRepository.delete(comment);
     }
 

@@ -2,14 +2,16 @@ import React, { useState, useEffect } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
+import { useSettings } from '../context/SettingsContext';
 import { notificationsAPI } from '../services/api';
-import { FiBell, FiSearch, FiSun, FiMoon, FiMenu, FiX } from 'react-icons/fi';
+import { FiBell, FiSearch, FiSun, FiMoon } from 'react-icons/fi';
 
 const NavBar = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const { user, logout } = useAuth();
   const { theme, toggleTheme } = useTheme();
+  const { settings } = useSettings() || {};
   const [searchKeyword, setSearchKeyword] = useState('');
   const [unreadCount, setUnreadCount] = useState(0);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -50,22 +52,33 @@ const NavBar = () => {
     return '?';
   };
 
+  const websiteTitle = settings?.website_title || 'ByteFeed';
+
   return (
     <nav className="bf-navbar">
       <div className="bf-navbar-left">
         <Link to="/" className="bf-brand">
-          <span className="bf-logo">B</span>
-          ByteFeed
+          <span className="bf-logo">{websiteTitle.charAt(0)}</span>
+          {websiteTitle}
         </Link>
 
         <div className="bf-nav-links">
           <Link to="/" className={`bf-nav-link ${isActive('/') ? 'active' : ''}`}>Home</Link>
           <Link to="/posts" className={`bf-nav-link ${isActive('/posts') ? 'active' : ''}`}>Latest</Link>
-          {user && (user.role === 'WRITER' || user.role === 'EDITOR' || user.role === 'ADMIN' || user.role === 'SUPERUSER') && (
+          {user && (user.role === 'WRITER' || user.role === 'ADMIN' || user.role === 'SUPERADMIN') && (
             <Link to="/admin/posts/create" className={`bf-nav-link ${isActive('/admin/posts/create') ? 'active' : ''}`}>Write</Link>
           )}
-          {user && (user.role === 'ADMIN' || user.role === 'SUPERUSER') && (
+          {user && user.role === 'WRITER' && (
+            <Link to="/admin/posts" className={`bf-nav-link ${isActive('/admin/posts') ? 'active' : ''}`}>My Posts</Link>
+          )}
+          {user && user.role === 'WRITER' && (
+            <Link to="/admin" className={`bf-nav-link ${isActive('/admin') ? 'active' : ''}`}>Workspace</Link>
+          )}
+          {user && (user.role === 'ADMIN' || user.role === 'SUPERADMIN') && (
             <Link to="/admin" className={`bf-nav-link ${isActive('/admin') ? 'active' : ''}`}>Admin</Link>
+          )}
+          {user && user.role === 'SUPERADMIN' && (
+            <Link to="/admin/settings" className={`bf-nav-link ${isActive('/admin/settings') ? 'active' : ''}`}>Settings</Link>
           )}
         </div>
       </div>
@@ -130,6 +143,21 @@ const NavBar = () => {
                   >
                     Profile
                   </Link>
+                  {user.role !== 'VIEWER' && (
+                    <Link
+                      to="/profile/activity"
+                      onClick={() => setMobileMenuOpen(false)}
+                      style={{
+                        display: 'block',
+                        padding: '10px 16px',
+                        color: 'var(--text-primary)',
+                        fontSize: '0.9rem',
+                        borderBottom: '1px solid var(--border-color)'
+                      }}
+                    >
+                      My Activity
+                    </Link>
+                  )}
                   <span
                     onClick={() => { handleLogout(); setMobileMenuOpen(false); }}
                     style={{

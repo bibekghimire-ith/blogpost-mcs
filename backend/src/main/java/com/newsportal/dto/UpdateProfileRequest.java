@@ -8,4 +8,5 @@ public class UpdateProfileRequest {
     private String lastName;
     private String bio;
     private String profileImage;
+    private String email;
 }

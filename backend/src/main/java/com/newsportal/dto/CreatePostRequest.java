@@ -13,4 +13,5 @@ public class CreatePostRequest {
     private String status;
     private Long categoryId;
     private Long subcategoryId;
+    private java.util.List<String> additionalImages;
 }

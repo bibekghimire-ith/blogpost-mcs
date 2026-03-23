@@ -9,11 +9,14 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.*;
 import com.newsportal.dto.CreateUserRequest;
+import com.newsportal.dto.ChangePasswordRequest;
+import com.newsportal.dto.ResetPasswordRequest;
 import com.newsportal.dto.UpdateProfileRequest;
 import com.newsportal.service.UserService;
 import jakarta.validation.Valid;
 
 import java.util.List;
+import java.util.Map;
 
 @RestController
 @RequestMapping("/users")
@@ -70,8 +73,21 @@ public class UserController {
         }
     }
 
+    @PutMapping("/profile/password")
+    public ResponseEntity<?> changeOwnPassword(@Valid @RequestBody ChangePasswordRequest request) {
+        try {
+            User user = (User) SecurityContextHolder.getContext().getAuthentication().getPrincipal();
+            userService.changeOwnPassword(user, request.getCurrentPassword(), request.getNewPassword());
+            return ResponseEntity.ok("Password changed successfully");
+        } catch (RuntimeException e) {
+            return ResponseEntity.status(400).body(e.getMessage());
+        } catch (Exception e) {
+            return ResponseEntity.status(500).body("An unexpected error occurred");
+        }
+    }
+
     @GetMapping
-    @PreAuthorize("hasAnyRole('ADMIN', 'SUPERUSER')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'SUPERADMIN')")
     public ResponseEntity<List<UserDTO>> getAllUsers() {
         try {
             return ResponseEntity.ok(userService.getAllUsers());
@@ -81,7 +97,7 @@ public class UserController {
     }
 
     @PostMapping
-    @PreAuthorize("hasAnyRole('ADMIN', 'SUPERUSER')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'SUPERADMIN')")
     public ResponseEntity<?> createUser(@Valid @RequestBody CreateUserRequest request) {
         try {
             UserDTO user = userService.createUser(request);
@@ -94,10 +110,41 @@ public class UserController {
     }
 
     @PutMapping("/{id}/role")
-    @PreAuthorize("hasAnyRole('ADMIN', 'SUPERUSER')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'SUPERADMIN')")
     public ResponseEntity<?> updateUserRole(@PathVariable Long id, @RequestParam String role) {
         try {
-            UserDTO user = userService.updateUserRole(id, role);
+            User performingUser = (User) SecurityContextHolder.getContext().getAuthentication().getPrincipal();
+            UserDTO user = userService.updateUserRole(performingUser, id, role);
+            return ResponseEntity.ok(user);
+        } catch (RuntimeException e) {
+            return ResponseEntity.status(400).body(e.getMessage());
+        } catch (Exception e) {
+            return ResponseEntity.status(500).body("An unexpected error occurred");
+        }
+    }
+
+    @PutMapping("/{id}/password/reset")
+    @PreAuthorize("hasAnyRole('ADMIN', 'SUPERADMIN')")
+    public ResponseEntity<?> resetUserPassword(@PathVariable Long id,
+            @Valid @RequestBody ResetPasswordRequest request) {
+        try {
+            User performingUser = (User) SecurityContextHolder.getContext().getAuthentication().getPrincipal();
+            userService.resetUserPassword(performingUser, id, request.getNewPassword());
+            return ResponseEntity.ok("Password reset successfully");
+        } catch (RuntimeException e) {
+            return ResponseEntity.status(400).body(e.getMessage());
+        } catch (Exception e) {
+            return ResponseEntity.status(500).body("An unexpected error occurred");
+        }
+    }
+
+    @PutMapping("/{id}/profile")
+    @PreAuthorize("hasAnyRole('ADMIN', 'SUPERADMIN')")
+    public ResponseEntity<?> updateUserProfile(@PathVariable Long id,
+            @Valid @RequestBody Map<String, String> profileData) {
+        try {
+            User performingUser = (User) SecurityContextHolder.getContext().getAuthentication().getPrincipal();
+            UserDTO user = userService.updateUserProfile(performingUser, id, profileData);
             return ResponseEntity.ok(user);
         } catch (RuntimeException e) {
             return ResponseEntity.status(400).body(e.getMessage());
@@ -107,10 +154,11 @@ public class UserController {
     }
 
     @DeleteMapping("/{id}")
-    @PreAuthorize("hasAnyRole('ADMIN', 'SUPERUSER')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'SUPERADMIN')")
     public ResponseEntity<?> deleteUser(@PathVariable Long id) {
         try {
-            userService.deleteUser(id);
+            User performingUser = (User) SecurityContextHolder.getContext().getAuthentication().getPrincipal();
+            userService.deleteUser(performingUser, id);
             return ResponseEntity.ok("User deleted successfully");
         } catch (RuntimeException e) {
             return ResponseEntity.status(400).body(e.getMessage());

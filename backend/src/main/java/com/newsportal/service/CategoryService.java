@@ -73,4 +73,32 @@ public class CategoryService {
                 .map(subcategory -> modelMapper.map(subcategory, SubcategoryDTO.class))
                 .collect(Collectors.toList());
     }
+
+    public CategoryDTO updateCategory(Long id, CategoryDTO request) {
+        Category category = categoryRepository.findById(id)
+                .orElseThrow(() -> new RuntimeException("Category not found"));
+
+        category.setName(request.getName());
+        category.setSlug(SlugUtil.generateSlug(request.getName()));
+        category.setDescription(request.getDescription());
+        if (request.getIsActive() != null) {
+            category.setIsActive(request.getIsActive());
+        }
+
+        Category updatedCategory = categoryRepository.save(category);
+        return modelMapper.map(updatedCategory, CategoryDTO.class);
+    }
+
+    public void deleteCategory(Long id) {
+        Category category = categoryRepository.findById(id)
+                .orElseThrow(() -> new RuntimeException("Category not found"));
+
+        // Check if category has subcategories or posts before deletion
+        if (!category.getSubcategories().isEmpty() || !category.getPosts().isEmpty()) {
+            // Optional: instead of hard delete, maybe just deactivate or throw error
+            throw new RuntimeException("Cannot delete category with associated posts or subcategories");
+        }
+
+        categoryRepository.delete(category);
+    }
 }

@@ -42,7 +42,7 @@ public class DataInitializer implements CommandLineRunner {
                     .password(passwordEncoder.encode("admin123"))
                     .firstName("Super")
                     .lastName("Admin")
-                    .role(UserRole.ADMIN)
+                    .role(UserRole.SUPERADMIN)
                     .userType(UserType.HUMAN)
                     .isActive(true)
                     .emailVerified(true)
@@ -50,7 +50,14 @@ public class DataInitializer implements CommandLineRunner {
             userRepository.save(admin);
             logger.info("Default admin user created: admin@newsportal.com / admin123");
         } else {
-            logger.info("Admin user already exists, skipping creation.");
+            userRepository.findByUsername("superadmin").ifPresent(admin -> {
+                if (admin.getRole() != UserRole.SUPERADMIN) {
+                    admin.setRole(UserRole.SUPERADMIN);
+                    userRepository.save(admin);
+                    logger.info("Updated existing superadmin user to SUPERADMIN role.");
+                }
+            });
+            logger.info("Admin user check completed.");
         }
     }
 

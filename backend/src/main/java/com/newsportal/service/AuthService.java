@@ -55,16 +55,17 @@ public class AuthService {
 
         userRepository.save(user);
 
-        Authentication authentication = authenticationManager.authenticate(
+        // Authenticate the newly registered user to ensure they can log in immediately
+        authenticationManager.authenticate(
                 new UsernamePasswordAuthenticationToken(
                         request.getEmail(),
                         request.getPassword()));
 
-        return generateAuthResponse(authentication, user);
+        return generateAuthResponse(user);
     }
 
     public AuthResponse login(LoginRequest request) {
-        Authentication authentication = authenticationManager.authenticate(
+        authenticationManager.authenticate(
                 new UsernamePasswordAuthenticationToken(
                         request.getEmail(),
                         request.getPassword()));
@@ -72,7 +73,7 @@ public class AuthService {
         User user = userRepository.findByEmail(request.getEmail())
                 .orElseThrow(() -> new RuntimeException("User not found"));
 
-        return generateAuthResponse(authentication, user);
+        return generateAuthResponse(user);
     }
 
     public AuthResponse refreshToken(String refreshToken) {
@@ -82,15 +83,14 @@ public class AuthService {
             User user = userRepository.findByUsername(username)
                     .orElseThrow(() -> new RuntimeException("User not found"));
 
-            Authentication authentication = new UsernamePasswordAuthenticationToken(user, null, user.getAuthorities());
-            return generateAuthResponse(authentication, user);
+            return generateAuthResponse(user);
         } catch (Exception e) {
             throw new RuntimeException("Invalid refresh token");
         }
     }
 
-    private AuthResponse generateAuthResponse(Authentication authentication, User user) {
-        String accessToken = jwtTokenProvider.generateToken(authentication);
+    private AuthResponse generateAuthResponse(User user) {
+        String accessToken = jwtTokenProvider.generateTokenFromUsername(user.getUsername());
         String refreshToken = jwtTokenProvider.generateRefreshToken(user.getUsername());
 
         UserDTO userDTO = modelMapper.map(user, UserDTO.class);

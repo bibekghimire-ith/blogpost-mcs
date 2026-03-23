@@ -7,13 +7,16 @@ import { FiUsers, FiFileText, FiFolder, FiActivity } from 'react-icons/fi';
 const AdminDashboard = () => {
     const { user } = useAuth();
 
-    // Protect Admin Route: Only ADMIN and SUPERUSER can access
-    if (user && user.role !== 'ADMIN' && user.role !== 'SUPERUSER') {
+    // Protect Admin Route: Only WRITER, EDITOR, ADMIN, SUPERADMIN can access
+    if (user && !['WRITER', 'ADMIN', 'SUPERADMIN'].includes(user.role)) {
         return <Navigate to="/" replace />;
     }
 
+    const isSuperAdmin = user?.role === 'SUPERADMIN';
+    const isAdminOrSuperAdmin = user?.role === 'ADMIN' || user?.role === 'SUPERADMIN';
+
     return (
-        <Container fluid className="py-4 px-4 bg-dark min-vh-100">
+        <Container fluid className="py-4 px-4 min-vh-100" style={{ backgroundColor: 'var(--bg-body)' }}>
             <Row className="g-4">
                 {/* Sidebar */}
                 <Col md={3} lg={2}>
@@ -32,16 +35,18 @@ const AdminDashboard = () => {
                                 >
                                     <FiActivity size={18} /> Overview
                                 </Nav.Link>
-                                <Nav.Link
-                                    as={NavLink}
-                                    to="/admin/users"
-                                    className={({ isActive }) =>
-                                        `d-flex align-items-center gap-3 px-3 py-2 rounded transition-all fw-medium ${isActive ? 'bg-primary text-white' : 'text-muted hover-bg-dark'
-                                        }`
-                                    }
-                                >
-                                    <FiUsers size={18} /> Manage Users
-                                </Nav.Link>
+                                {isAdminOrSuperAdmin && (
+                                    <Nav.Link
+                                        as={NavLink}
+                                        to="/admin/users"
+                                        className={({ isActive }) =>
+                                            `d-flex align-items-center gap-3 px-3 py-2 rounded transition-all fw-medium ${isActive ? 'bg-primary text-white' : 'text-muted hover-bg-dark'
+                                            }`
+                                        }
+                                    >
+                                        <FiUsers size={18} /> Manage Users
+                                    </Nav.Link>
+                                )}
                                 <Nav.Link
                                     as={NavLink}
                                     to="/admin/posts"
@@ -52,16 +57,37 @@ const AdminDashboard = () => {
                                 >
                                     <FiFileText size={18} /> Manage Posts
                                 </Nav.Link>
-                                <Nav.Link
-                                    as={NavLink}
-                                    to="/admin/categories"
-                                    className={({ isActive }) =>
-                                        `d-flex align-items-center gap-3 px-3 py-2 rounded transition-all fw-medium ${isActive ? 'bg-primary text-white' : 'text-muted hover-bg-dark'
-                                        }`
-                                    }
-                                >
-                                    <FiFolder size={18} /> Categories
-                                </Nav.Link>
+                                {isAdminOrSuperAdmin && (
+                                    <Nav.Link
+                                        as={NavLink}
+                                        to="/admin/categories"
+                                        className={({ isActive }) =>
+                                            `d-flex align-items-center gap-3 px-3 py-2 rounded transition-all fw-medium ${isActive ? 'bg-primary text-white' : 'text-muted hover-bg-dark'
+                                            }`
+                                        }
+                                    >
+                                        <FiFolder size={18} /> Categories
+                                    </Nav.Link>
+                                )}
+
+                                {isSuperAdmin && (
+                                    <>
+                                        <div className="border-top border-secondary my-3"></div>
+                                        <h5 className="text-muted text-uppercase fw-bold mb-3 px-2 tracking-wide" style={{ fontSize: '0.7rem' }}>System</h5>
+
+                                        {/* Activity Logs hidden as per QA/bug list item 7 */}
+
+                                        <Nav.Link
+                                            as={NavLink}
+                                            to="/admin/settings"
+                                            className={({ isActive }) =>
+                                                `d-flex align-items-center gap-3 px-3 py-2 rounded transition-all fw-medium ${isActive ? 'bg-primary text-white' : 'text-muted hover-bg-dark'}`
+                                            }
+                                        >
+                                            <FiActivity size={18} /> System Settings
+                                        </Nav.Link>
+                                    </>
+                                )}
                             </Nav>
                         </Card.Body>
                     </Card>

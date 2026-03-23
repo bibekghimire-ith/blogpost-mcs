@@ -33,14 +33,15 @@ public class User implements UserDetails {
     private String firstName;
     private String lastName;
     private String bio;
+    @Column(length = 2000)
     private String profileImage;
 
     @Enumerated(EnumType.STRING)
-    @Column(nullable = false)
+    @Column(nullable = false, length = 20)
     private UserRole role;
 
     @Enumerated(EnumType.STRING)
-    @Column(nullable = false)
+    @Column(nullable = false, length = 20)
     private UserType userType;
 
     @Builder.Default

@@ -60,6 +60,7 @@ public class NotificationController {
         NotificationDTO dto = modelMapper.map(notification, NotificationDTO.class);
         if (notification.getPost() != null) {
             dto.setPostId(notification.getPost().getId());
+            dto.setPostSlug(notification.getPost().getSlug());
             dto.setPostTitle(notification.getPost().getTitle());
         }
         if (notification.getComment() != null) {

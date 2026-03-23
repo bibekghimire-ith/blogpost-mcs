@@ -1,12 +1,16 @@
 import React, { useEffect, useState } from 'react';
 import { Spinner } from 'react-bootstrap';
 import { Link } from 'react-router-dom';
-import { postsAPI, categoriesAPI } from '../services/api';
+import { postsAPI } from '../services/api';
 import { formatDistanceToNow } from 'date-fns';
 import { FiTrendingUp, FiClock, FiEye, FiHeart, FiMessageCircle, FiArrowRight } from 'react-icons/fi';
 import CategoryNav from '../components/CategoryNav';
+import NewsletterSignup from '../components/NewsletterSignup';
+import { useSettings } from '../context/SettingsContext';
+import { resolveMediaUrl } from '../utils/media';
 
 const Home = () => {
+  const { settings } = useSettings();
   const [posts, setPosts] = useState([]);
   const [trendingPosts, setTrendingPosts] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -65,7 +69,7 @@ const Home = () => {
                 <div className="bf-card hover-scale" style={{ height: '100%' }}>
                   {post.featuredImage && (
                     <img
-                      src={post.featuredImage}
+                      src={resolveMediaUrl(post.featuredImage)}
                       alt={post.title}
                       style={{
                         width: '100%',
@@ -100,6 +104,14 @@ const Home = () => {
         </section>
       )}
 
+
+      {/* Newsletter Section */}
+      {settings?.enable_newsletter === 'true' && (
+        <section style={{ marginBottom: 'var(--space-2xl)' }}>
+          <NewsletterSignup />
+        </section>
+      )}
+
       {/* Latest Articles */}
       <section>
         <div className="bf-section-header">
@@ -115,7 +127,7 @@ const Home = () => {
             <Link key={post.id} to={`/posts/${post.slug}`} style={{ textDecoration: 'none' }}>
               <div className="bf-article-card">
                 {post.featuredImage && (
-                  <img src={post.featuredImage} alt={post.title} className="bf-article-card-img" />
+                  <img src={resolveMediaUrl(post.featuredImage)} alt={post.title} className="bf-article-card-img" />
                 )}
                 <div className="bf-article-card-body">
                   {post.category && (

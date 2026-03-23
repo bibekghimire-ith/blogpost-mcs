@@ -108,6 +108,20 @@
   --glass-border: rgba(51, 65, 85, 0.5);
 }
 
+/* Global Placeholder Styling */
+input::placeholder,
+textarea::placeholder {
+  color: var(--text-muted) !important;
+  opacity: 0.7 !important;
+}
+
+[data-theme="dark"] input::placeholder,
+[data-theme="dark"] textarea::placeholder {
+  color: #94a3b8 !important;
+  /* Brighter muted color for dark theme */
+  opacity: 0.6 !important;
+}
+
 /* ═══════════════════════════════════════════════
    GLOBAL RESET & FOUNDATION
    ═══════════════════════════════════════════════ */
@@ -556,6 +570,20 @@ a:hover {
   color: var(--text-secondary);
   max-width: 600px;
   margin: 0 auto;
+}
+
+@media (max-width: 1024px) {
+  .bf-hero {
+    padding: var(--space-xl) var(--space-md);
+  }
+
+  .bf-hero h1 {
+    font-size: 2rem;
+  }
+
+  .bf-hero p {
+    font-size: 1rem;
+  }
 }
 
 @media (max-width: 640px) {
@@ -1138,6 +1166,21 @@ tr:hover td {
 
 .table {
   color: var(--text-primary) !important;
+  --bs-table-bg: var(--bg-surface) !important;
+  --bs-table-color: var(--text-primary) !important;
+  --bs-table-border-color: var(--border-color) !important;
+  --bs-table-striped-bg: var(--bg-surface-hover) !important;
+  --bs-table-striped-color: var(--text-primary) !important;
+  --bs-table-active-bg: var(--bg-surface-hover) !important;
+  --bs-table-active-color: var(--text-primary) !important;
+  --bs-table-hover-bg: var(--bg-surface-hover) !important;
+  --bs-table-hover-color: var(--text-primary) !important;
+}
+
+.table > :not(caption) > * > * {
+  background-color: var(--bg-surface) !important;
+  color: var(--text-primary) !important;
+  border-bottom-color: var(--border-color) !important;
 }
 
 .dropdown-menu {

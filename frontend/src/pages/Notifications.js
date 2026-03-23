@@ -46,21 +46,31 @@ const Notifications = () => {
         return <div className="text-center mt-5"><Spinner animation="border" variant="warning" /></div>;
     }
 
+    const renderNotificationText = (type) => {
+        if (type === 'POST_UPVOTE' || type === 'POST_LIKE') return 'liked your post';
+        if (type === 'COMMENT_UPVOTE') return 'liked your comment';
+        if (type === 'COMMENT_REPLY') return 'replied to your comment';
+        if (type === 'NEW_COMMENT') return 'commented on your post';
+        if (type === 'NEW_POST') return 'published a new post';
+        return 'sent you an update';
+    };
+
     return (
         <div className="content-wrapper">
             <div className="d-flex justify-content-between align-items-center mb-4">
-                <h3 className="hn-brand" style={{ margin: 0, fontSize: '1.5rem' }}>
-                    <FiBell style={{ marginRight: '10px' }} />
-                    Notifications
-                </h3>
+                <div>
+                    <h2 className="mb-1 fw-bold d-flex align-items-center gap-2" style={{ color: 'var(--text-primary)' }}>
+                        <FiBell className="text-primary" /> Notifications
+                    </h2>
+                    <p className="text-muted mb-0">Stay updated with your community</p>
+                </div>
                 {notifications.some(n => !n.isRead) && (
                     <Button
-                        variant="outline-warning"
-                        size="sm"
+                        variant="primary"
+                        className="rounded-pill px-4 fw-bold shadow-sm"
                         onClick={markAllAsRead}
-                        style={{ fontSize: '0.8rem' }}
                     >
-                        <FiCheckCircle style={{ marginRight: '5px' }} />
+                        <FiCheckCircle className="me-2" />
                         Mark all as read
                     </Button>
                 )}
@@ -71,39 +81,43 @@ const Notifications = () => {
                     No notifications yet.
                 </div>
             ) : (
-                <div className="notification-list">
+                <div className="row g-3">
                     {notifications.map((n) => (
-                        <div
-                            key={n.id}
-                            className={`hn-comment ${!n.isRead ? 'unread' : ''}`}
-                            style={{
-                                padding: '15px',
-                                marginBottom: '10px',
-                                borderLeft: !n.isRead ? '3px solid var(--hn-orange)' : '1px solid var(--border-color)',
-                                backgroundColor: !n.isRead ? 'rgba(255, 102, 0, 0.05)' : 'transparent'
-                            }}
-                            onClick={() => !n.isRead && markAsRead(n.id)}
-                        >
-                            <div className="hn-comment-meta">
-                                <span style={{ fontWeight: 'bold' }}>{n.actor?.username}</span>
-                                {' '}
-                                {n.type === 'POST_UPVOTE' && 'upvoted your post'}
-                                {n.type === 'COMMENT_UPVOTE' && 'upvoted your comment'}
-                                {n.type === 'COMMENT_REPLY' && 'replied to your comment'}
-                                {' '}
-                                <span>{formatDistanceToNow(new Date(n.createdAt), { addSuffix: true })}</span>
-                            </div>
-                            <div style={{ marginTop: '5px' }}>
-                                {n.postTitle && (
-                                    <Link to={`/post/${n.postId}`} style={{ textDecoration: 'underline', fontStyle: 'italic' }}>
-                                        "{n.postTitle}"
-                                    </Link>
-                                )}
-                                {n.commentPreview && (
-                                    <div className="text-muted mt-1" style={{ fontSize: '0.9rem' }}>
-                                        &gt; {n.commentPreview}
+                        <div key={n.id} className="col-12">
+                            <div
+                                className={`bf-card ${!n.isRead ? 'border-primary' : 'border-secondary'} shadow-sm`}
+                                style={{
+                                    cursor: 'pointer',
+                                    backgroundColor: !n.isRead ? 'var(--primary-light)' : 'var(--bg-surface)',
+                                    transition: 'all 0.2s'
+                                }}
+                                onClick={() => !n.isRead && markAsRead(n.id)}
+                            >
+                                <div className="d-flex gap-3 align-items-start">
+                                    <div className={`p-2 rounded-circle ${!n.isRead ? 'bg-primary' : 'bg-secondary'} bg-opacity-10 d-flex align-items-center justify-content-center`}>
+                                        <FiBell className={!n.isRead ? 'text-primary' : 'text-muted'} size={18} />
                                     </div>
-                                )}
+                                    <div className="flex-grow-1">
+                                        <div className="d-flex justify-content-between">
+                                            <span className="fw-bold">{n.actor?.username || 'System'}</span>
+                                            <small className="text-muted">{formatDistanceToNow(new Date(n.createdAt), { addSuffix: true })}</small>
+                                        </div>
+                                        <div className="my-1">
+                                            {renderNotificationText(n.type)}
+                                        </div>
+                                        {n.postTitle && (
+                                            <Link to={`/posts/${n.postSlug || n.postId}`} className="text-primary small fw-semibold">
+                                                "{n.postTitle}"
+                                            </Link>
+                                        )}
+                                        {n.commentPreview && (
+                                            <div className="text-muted mt-2 p-2 rounded small border-start border-primary border-3" style={{ backgroundColor: 'var(--bg-surface-hover)' }}>
+                                                {n.commentPreview}
+                                            </div>
+                                        )}
+                                    </div>
+                                    {!n.isRead && <div className="bg-primary rounded-circle" style={{ width: 8, height: 8, marginTop: 6 }} />}
+                                </div>
                             </div>
                         </div>
                     ))}

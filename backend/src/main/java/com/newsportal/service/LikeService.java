@@ -4,9 +4,11 @@ import com.newsportal.entity.*;
 import com.newsportal.repository.CommentRepository;
 import com.newsportal.repository.PostRepository;
 import com.newsportal.repository.UserRepository;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
+@Slf4j
 @Service
 public class LikeService {
 
@@ -22,6 +24,9 @@ public class LikeService {
     @Autowired
     private NotificationService notificationService;
 
+    @Autowired
+    private ActivityLogService activityLogService;
+
     public void likePost(Long postId, User user) {
         Post post = postRepository.findById(postId)
                 .orElseThrow(() -> new RuntimeException("Post not found"));
@@ -29,8 +34,16 @@ public class LikeService {
         if (!post.getLikedByUsers().contains(user)) {
             post.getLikedByUsers().add(user);
             user.getLikedPosts().add(post);
+            log.info("[SERVICE] User: {} liked post id: {}", user.getUsername(), postId);
             postRepository.save(post);
             userRepository.save(user);
+
+            activityLogService.logAction(
+                    "LIKE_POST",
+                    String.format("Liked post '%s'", post.getTitle()),
+                    user.getUsername());
+
+            notificationService.createNotification(post.getAuthor(), user, NotificationType.POST_LIKE, post, null);
         }
     }
 
@@ -43,6 +56,11 @@ public class LikeService {
             user.getLikedPosts().remove(post);
             postRepository.save(post);
             userRepository.save(user);
+
+            activityLogService.logAction(
+                    "UNLIKE_POST",
+                    String.format("Unliked post '%s'", post.getTitle()),
+                    user.getUsername());
         }
     }
 
@@ -60,8 +78,14 @@ public class LikeService {
         if (!comment.getLikedByUsers().contains(user)) {
             comment.getLikedByUsers().add(user);
             user.getLikedComments().add(comment);
+            log.info("[SERVICE] User: {} liked comment id: {}", user.getUsername(), commentId);
             commentRepository.save(comment);
             userRepository.save(user);
+
+            activityLogService.logAction(
+                    "LIKE_COMMENT",
+                    String.format("Liked a comment on post '%s'", comment.getPost().getTitle()),
+                    user.getUsername());
 
             notificationService.createNotification(comment.getAuthor(), user, NotificationType.COMMENT_UPVOTE,
                     comment.getPost(), comment);
@@ -77,6 +101,11 @@ public class LikeService {
             user.getLikedComments().remove(comment);
             commentRepository.save(comment);
             userRepository.save(user);
+
+            activityLogService.logAction(
+                    "UNLIKE_COMMENT",
+                    String.format("Unliked a comment on post '%s'", comment.getPost().getTitle()),
+                    user.getUsername());
         }
     }
 
